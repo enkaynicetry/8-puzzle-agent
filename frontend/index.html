@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8-Puzzle AI Agent — Autoplay</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- aria-hidden="true" vì đây là lớp trang trí thuần túy, không ảnh hưởng trình đọc màn hình -->
+  <div class="sky-backdrop" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <canvas id="starfield"></canvas>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-prism">8P</div>
+        <div>
+          <h1>8-Puzzle AI Agent</h1>
+          <span class="brand-sub">FastAPI + Search Visualizer</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="solvablePill" class="pill pill-ok">
+          <span class="dot"></span>
+          <span id="solvableText">Có thể giải</span>
+        </span>
+        <button id="btnOpenCompare" class="btn btn-glass">✦ So sánh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="panel-col">
+      <section class="glass-card">
+        <div class="card-head">
+          <h2>Cấu hình Agent</h2>
+        </div>
+
+        <div class="field">
+          <label for="algoSelect">Thuật toán</label>
+          <select id="algoSelect"></select>
+        </div>
+
+        <!-- Ẩn mặc định; app.js tự bật/tắt dựa vào cờ needs_depth_limit trả về từ /api/algorithms -->
+        <div id="depthField" class="field hidden">
+          <label for="depthLimit">Giới hạn độ sâu (DFS)</label>
+          <input type="number" id="depthLimit" value="25" min="5" max="60" />
+        </div>
+
+        <div class="agent-actions">
+          <button id="btnRun" class="btn btn-dreamy">▶ Chạy Agent</button>
+          <button id="btnReload" class="btn btn-glass">↺ Reload</button>
+        </div>
+      </section>
+
+      <section class="glass-card">
+        <div class="card-head">
+          <h2>Initial &amp; Goal State</h2>
+          <div class="segmented" role="tablist">
+            <button class="seg-btn active" data-mode="setup" role="tab">Tự Setup</button>
+            <button class="seg-btn" data-mode="random" role="tab">Random</button>
+          </div>
+        </div>
+
+        <div class="mini-boards-row">
+          <div class="mini-board-block">
+            <span class="mini-title">Initial</span>
+            <div id="miniInitial" class="mini-grid"></div>
+          </div>
+          <div class="mini-arrow">→</div>
+          <div class="mini-board-block">
+            <span class="mini-title">Goal</span>
+            <div id="miniGoal" class="mini-grid"></div>
+          </div>
+        </div>
+
+        <div id="setupControls" class="mode-panel">
+          <p class="tiny-note">Click 2 ô trong cùng lưới để hoán đổi, hoặc gõ 9 số (0 là ô trống):</p>
+          <div class="setup-input-group">
+            <label for="inputInitial">Initial</label>
+            <input type="text" id="inputInitial" />
+          </div>
+          <div class="setup-input-group">
+            <label for="inputGoal">Goal</label>
+            <input type="text" id="inputGoal" />
+          </div>
+          <button id="btnApplySetup" class="btn btn-soft btn-full">Áp dụng trạng thái</button>
+        </div>
+
+        <div id="randomControls" class="mode-panel hidden">
+          <p class="tiny-note">Sinh trạng thái ngẫu nhiên từ Backend Python, luôn đảm bảo có nghiệm.</p>
+          <div class="random-actions">
+            <button id="btnRandomInitial" class="btn btn-soft btn-full">✦ Random Initial</button>
+            <button id="btnRandomBoth" class="btn btn-glass btn-full">✧ Random cả Initial &amp; Goal</button>
+            <button id="btnResetGoalStd" class="btn btn-subtle btn-full">Đặt Goal chuẩn (1 → 8)</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="center-stage">
+      <div class="stage-aura" aria-hidden="true"></div>
+
+      <!-- Khung cha giữ perspective 3D để phần tử con (.board-pedestal) xoay có chiều sâu phối cảnh -->
+      <div id="boardScene" class="board-scene">
+        <div id="boardPedestal" class="board-pedestal">
+          <div class="pedestal-rim"></div>
+          <div id="boardGrid" class="board-grid"></div>
+        </div>
+      </div>
+
+      <div class="playback-capsule glass-card">
+        <div class="playback-controls">
+          <button id="btnPrev" class="ctrl-btn" title="Lùi 1 bước" disabled>◀</button>
+          <button id="btnPlayPause" class="ctrl-btn ctrl-play" title="Phát / Tạm dừng" disabled>▶</button>
+          <button id="btnNext" class="ctrl-btn" title="Tiến 1 bước" disabled>▶|</button>
+        </div>
+        <input type="range" id="stepSlider" min="0" max="0" value="0" disabled />
+        <span id="stepCounter" class="step-counter">0 / 0</span>
+        <select id="speedSelect" class="speed-select" title="Tốc độ diễn hoạt">
+          <option value="650">0.5x</option>
+          <option value="320" selected>1x</option>
+          <option value="150">2x</option>
+          <option value="65">4x</option>
+        </select>
+      </div>
+    </section>
+
+    <aside class="panel-col">
+      <section class="glass-card">
+        <div class="card-head">
+          <h2>Hiệu năng Agent</h2>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span class="m-label">Số bước</span>
+            <strong id="metricSteps" class="m-val val-mint">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Nodes mở rộng</span>
+            <strong id="metricExpanded" class="m-val val-sky">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Max Frontier</span>
+            <strong id="metricFrontier" class="m-val val-rose">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Thời gian</span>
+            <strong id="metricTime" class="m-val val-gold">—</strong>
+          </div>
+        </div>
+
+        <div id="statusToast" class="status-toast">
+          Sẵn sàng. Chọn thuật toán rồi nhấn <strong>Chạy Agent</strong>.
+        </div>
+      </section>
+
+      <section class="glass-card">
+        <div class="card-head">
+          <h2>Chuỗi hành động</h2>
+          <span id="traceCount" class="mini-badge">0 bước</span>
+        </div>
+        <div id="traceList" class="trace-list">
+          <span class="empty-trace">Chưa có lộ trình giải.</span>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="compareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card">
+      <div class="modal-head">
+        <div>
+          <h2>✦ So sánh hiệu năng thuật toán</h2>
+          <p class="tiny-note">Chạy đồng thời các thuật toán đã đăng ký trên đề hiện tại</p>
+        </div>
+        <button id="btnCloseCompare" class="ctrl-btn" title="Đóng">✕</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thuật toán</th>
+              <th>Kết quả</th>
+              <th>Số bước</th>
+              <th>Nodes mở rộng</th>
+              <th>Max Frontier</th>
+              <th>Thời gian (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="benchmarkBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
