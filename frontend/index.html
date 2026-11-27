@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>8-Puzzle AI Agent — Autoplay</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23c084fc'/%3E%3Cstop offset='50%25' stop-color='%23f472b6'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='monospace' font-weight='800' font-size='28'%3E8P%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- aria-hidden="true" vì đây là lớp trang trí thuần túy, không ảnh hưởng trình đọc màn hình -->
   <div class="sky-backdrop" aria-hidden="true">
     <div class="orb orb-1"></div>
     <div class="orb orb-2"></div>
@@ -40,6 +40,10 @@
       <section class="glass-card">
         <div class="card-head">
           <h2>Cấu hình Agent</h2>
+          <div class="segmented" id="versionToggle" role="tablist" title="Chuyển giữa bản Nâng cấp và bản Nguyên mẫu học trên lớp">
+            <button class="seg-btn ver-btn active" data-version="optimized" role="tab">Nâng cấp</button>
+            <button class="seg-btn ver-btn" data-version="classic" role="tab">Nguyên mẫu</button>
+          </div>
         </div>
 
         <div class="field">
@@ -47,9 +51,21 @@
           <select id="algoSelect"></select>
         </div>
 
-        <!-- Ẩn mặc định; app.js tự bật/tắt dựa vào cờ needs_depth_limit trả về từ /api/algorithms -->
+        <div id="costField" class="field hidden">
+          <div class="field-label-row">
+            <label>Chi phí hành động (Cost)</label>
+            <button type="button" id="btnResetCosts" class="link-btn">Mặc định (1/1/2/2)</button>
+          </div>
+          <div class="cost-grid">
+            <label class="cost-item"><span>↑ UP</span><input type="number" id="costUp" value="1" min="0.1" step="any" /></label>
+            <label class="cost-item"><span>↓ DOWN</span><input type="number" id="costDown" value="1" min="0.1" step="any" /></label>
+            <label class="cost-item"><span>← LEFT</span><input type="number" id="costLeft" value="2" min="0.1" step="any" /></label>
+            <label class="cost-item"><span>→ RIGHT</span><input type="number" id="costRight" value="2" min="0.1" step="any" /></label>
+          </div>
+        </div>
+
         <div id="depthField" class="field hidden">
-          <label for="depthLimit">Giới hạn độ sâu (DFS)</label>
+          <label for="depthLimit">Giới hạn độ sâu</label>
           <input type="number" id="depthLimit" value="25" min="5" max="60" />
         </div>
 
@@ -107,7 +123,6 @@
     <section class="center-stage">
       <div class="stage-aura" aria-hidden="true"></div>
 
-      <!-- Khung cha giữ perspective 3D để phần tử con (.board-pedestal) xoay có chiều sâu phối cảnh -->
       <div id="boardScene" class="board-scene">
         <div id="boardPedestal" class="board-pedestal">
           <div class="pedestal-rim"></div>
@@ -142,6 +157,7 @@
           <div class="metric-tile">
             <span class="m-label">Số bước</span>
             <strong id="metricSteps" class="m-val val-mint">—</strong>
+            <span id="metricCostSub" class="m-sub hidden"></span>
           </div>
           <div class="metric-tile">
             <span class="m-label">Nodes mở rộng</span>
@@ -179,9 +195,15 @@
       <div class="modal-head">
         <div>
           <h2>✦ So sánh hiệu năng thuật toán</h2>
-          <p class="tiny-note">Chạy đồng thời các thuật toán đã đăng ký trên đề hiện tại</p>
+          <p class="tiny-note">Chạy đồng thời các thuật toán trên đề &amp; chi phí hiện tại</p>
         </div>
-        <button id="btnCloseCompare" class="ctrl-btn" title="Đóng">✕</button>
+        <div class="modal-head-actions">
+          <div class="segmented" id="benchmarkScopeToggle">
+            <button class="seg-btn bm-btn active" data-scope="current">Bản hiện tại</button>
+            <button class="seg-btn bm-btn" data-scope="all">Cả 2 phiên bản</button>
+          </div>
+          <button id="btnCloseCompare" class="ctrl-btn" title="Đóng">✕</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -190,6 +212,7 @@
               <th>Thuật toán</th>
               <th>Kết quả</th>
               <th>Số bước</th>
+              <th>Tổng Cost</th>
               <th>Nodes mở rộng</th>
               <th>Max Frontier</th>
               <th>Thời gian (ms)</th>

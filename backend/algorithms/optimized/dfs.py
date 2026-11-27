@@ -1,7 +1,7 @@
 import time
 
-from ..puzzle import get_neighbors, is_solvable
-from .base import DEFAULT_MAX_NODES, MAX_UI_STEPS, Node, SolveResult, reconstruct_path
+from ...puzzle import get_neighbors, is_solvable
+from ..base import DEFAULT_MAX_NODES, MAX_UI_STEPS, Node, SolveResult, reconstruct_path
 
 
 def dfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResult:
@@ -18,7 +18,7 @@ def dfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResul
         return SolveResult(
             solved=False,
             time_ms=(time.perf_counter() - t0) * 1000,
-            message="Initial và Goal khác tính chẵn/lẻ cặp nghịch thế nên vô nghiệm.",
+            message="Trạng thái vô nghiệm.",
         )
 
     if initial == goal:
@@ -29,7 +29,7 @@ def dfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResul
             expanded_nodes=0,
             max_frontier=1,
             time_ms=(time.perf_counter() - t0) * 1000,
-            message="Trạng thái ban đầu đã trùng với Goal.",
+            message="Đã ở trạng thái đích.",
         )
 
     frontier = [Node(initial)]
@@ -66,12 +66,6 @@ def dfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResul
                 if truncated:
                     states = states[: MAX_UI_STEPS + 1]
                     moves = moves[:MAX_UI_STEPS]
-                    msg = (
-                        f"DFS tìm thấy lời giải dài {total_steps:,} bước "
-                        f"(hiển thị {MAX_UI_STEPS} bước đầu để tránh lag — đặc trưng không tối ưu của DFS)."
-                    )
-                else:
-                    msg = f"DFS tìm thấy lời giải gồm {total_steps:,} bước (không đảm bảo ngắn nhất)."
 
                 return SolveResult(
                     solved=True,
@@ -80,7 +74,7 @@ def dfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResul
                     expanded_nodes=expanded,
                     max_frontier=max_frontier,
                     time_ms=(time.perf_counter() - t0) * 1000,
-                    message=msg,
+                    message="Thành công.",
                     total_steps=total_steps,
                     path_truncated=truncated,
                 )

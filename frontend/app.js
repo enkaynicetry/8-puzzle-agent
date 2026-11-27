@@ -1,8 +1,10 @@
 const DEFAULT_INITIAL = [2, 3, 6, 1, 5, 8, 4, 7, 0];
 const DEFAULT_GOAL = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+const DEFAULT_COSTS = { UP: 1, DOWN: 1, LEFT: 2, RIGHT: 2 };
 
-// Nguồn sự thật duy nhất (Single Source of Truth) cho toàn bộ giao diện
 let algorithms = [];
+let currentVersion = 'optimized';
+let benchmarkScope = 'current';
 let initialState = [...DEFAULT_INITIAL];
 let goalState = [...DEFAULT_GOAL];
 let currentState = [...DEFAULT_INITIAL];
@@ -20,6 +22,11 @@ let playTimer = null;
 const tileEls = {};
 
 const algoSelect = document.getElementById('algoSelect');
+const costField = document.getElementById('costField');
+const costUpInput = document.getElementById('costUp');
+const costDownInput = document.getElementById('costDown');
+const costLeftInput = document.getElementById('costLeft');
+const costRightInput = document.getElementById('costRight');
 const depthField = document.getElementById('depthField');
 const depthLimitInput = document.getElementById('depthLimit');
 const solvablePill = document.getElementById('solvablePill');
@@ -42,13 +49,13 @@ const stepSlider = document.getElementById('stepSlider');
 const stepCounter = document.getElementById('stepCounter');
 const speedSelect = document.getElementById('speedSelect');
 
+const metricCostSub = document.getElementById('metricCostSub');
 const statusToast = document.getElementById('statusToast');
 const traceList = document.getElementById('traceList');
 const traceCount = document.getElementById('traceCount');
 const compareModal = document.getElementById('compareModal');
 const benchmarkBody = document.getElementById('benchmarkBody');
 
-// Kiểm tra bất biến chẵn/lẻ cặp nghịch thế ngay ở Frontend để phản hồi tức thì khi user hoán đổi ô
 function countInversions(state) {
   let inv = 0;
   for (let i = 0; i < 9; i++) {
@@ -73,12 +80,31 @@ function parseStateString(text) {
   return nums;
 }
 
-// Kẹp depth_limit trong [5, 60] khớp đúng ràng buộc Pydantic (ge=5, le=60) tránh lỗi 422 khi gõ tay ngoài biên
 function getSafeDepthLimit() {
   const raw = Number(depthLimitInput.value);
   const clamped = Math.max(5, Math.min(60, Number.isFinite(raw) ? Math.round(raw) : 25));
   depthLimitInput.value = clamped;
   return clamped;
+}
+
+function getActionCosts() {
+  const costs = {
+    UP: Number(costUpInput.value),
+    DOWN: Number(costDownInput.value),
+    LEFT: Number(costLeftInput.value),
+    RIGHT: Number(costRightInput.value),
+  };
+  for (const [dir, val] of Object.entries(costs)) {
+    if (!Number.isFinite(val) || val <= 0) {
+      throw new Error(`Chi phí hành động ${dir} phải là số dương (> 0).`);
+    }
+  }
+  return costs;
+}
+
+function formatNum(val) {
+  if (val == null) return '—';
+  return Number.isInteger(val) ? val.toLocaleString() : Number(val.toFixed(2)).toLocaleString();
 }
 
 // FastAPI trả detail là chuỗi với HTTPException(400), nhưng là mảng object với lỗi Pydantic(422)
@@ -97,20 +123,32 @@ async function loadAlgorithms() {
     if (!res.ok) throw new Error('Backend chưa sẵn sàng');
     const data = await res.json();
     algorithms = data.algorithms || [];
-
-    algoSelect.innerHTML = algorithms
-      .map(a => `<option value="${a.id}">${a.name}</option>`)
-      .join('');
-
-    updateAlgoOptions();
+    renderAlgorithmOptions();
   } catch (_) {
     setToast('Không kết nối được FastAPI. Hãy chạy <code>uvicorn backend.main:app --reload</code> rồi tải lại trang.', 'err');
   }
 }
 
+function renderAlgorithmOptions(preferredBaseId = null) {
+  const currentSpec = algorithms.find(a => a.id === algoSelect.value);
+  const targetBase = preferredBaseId || (currentSpec ? currentSpec.base_id : null);
+  const filtered = algorithms.filter(a => a.version === currentVersion);
+
+  algoSelect.innerHTML = filtered
+    .map(a => `<option value="${a.id}">${a.name}</option>`)
+    .join('');
+
+  if (targetBase) {
+    const match = filtered.find(a => a.base_id === targetBase);
+    if (match) algoSelect.value = match.id;
+  }
+  updateAlgoOptions();
+}
+
 function updateAlgoOptions() {
   const current = algorithms.find(a => a.id === algoSelect.value);
   depthField.classList.toggle('hidden', !(current && current.needs_depth_limit));
+  costField.classList.toggle('hidden', !(current && current.needs_action_costs));
 }
 
 function initBoardDOM() {
@@ -177,7 +215,6 @@ function syncStateViews() {
   solvableText.textContent = ok ? 'Có thể giải' : 'Vô nghiệm (lệch chẵn/lẻ)';
 }
 
-// Cơ chế chọn 2 ô để hoán đổi luôn bảo toàn hoán vị hợp lệ 0..8 (không bao giờ phát sinh số trùng)
 function handleMiniCellClick(target, idx) {
   if (configMode !== 'setup') return;
   if (!swapSelection || swapSelection.target !== target) {
@@ -206,7 +243,6 @@ function handleMainTileClick(val) {
   const z = currentState.indexOf(0);
   const r1 = Math.floor(idx / 3), c1 = idx % 3;
   const r2 = Math.floor(z / 3), c2 = z % 3;
-  // Khoảng cách Manhattan == 1 nghĩa là viên gạch nằm kề cạnh (không phải đường chéo) với ô trống
   if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
 
   const next = currentState.slice();
@@ -216,11 +252,18 @@ function handleMainTileClick(val) {
   resetSolution('Đã di chuyển thủ công.');
 }
 
-function setMetrics(steps, expanded, frontier, time) {
+function setMetrics(steps, expanded, frontier, time, costText = null) {
   document.getElementById('metricSteps').textContent = steps;
   document.getElementById('metricExpanded').textContent = expanded;
   document.getElementById('metricFrontier').textContent = frontier;
   document.getElementById('metricTime').textContent = time;
+  if (costText) {
+    metricCostSub.textContent = costText;
+    metricCostSub.classList.remove('hidden');
+  } else {
+    metricCostSub.textContent = '';
+    metricCostSub.classList.add('hidden');
+  }
 }
 
 function setToast(html, type = '') {
@@ -294,7 +337,10 @@ function renderTrace() {
   }
   const arrow = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
   traceList.innerHTML = solutionMoves
-    .map((m, i) => `<button class="move-chip" data-step="${i + 1}">#${i + 1} ${arrow[m.move]} (${m.tile})</button>`)
+    .map((m, i) => {
+      const costTag = m.cost != null ? ` +${m.cost}` : '';
+      return `<button class="move-chip" data-step="${i + 1}">#${i + 1} ${arrow[m.move]} (${m.tile})${costTag}</button>`;
+    })
     .join('');
 
   traceList.querySelectorAll('.move-chip').forEach(btn => {
@@ -317,8 +363,17 @@ function highlightTrace() {
 async function runAgent() {
   stopPlayback();
   renderBoard(initialState);
+
+  let actionCosts;
+  try {
+    actionCosts = getActionCosts();
+  } catch (err) {
+    setToast(`⚠ ${err.message}`, 'err');
+    return;
+  }
+
   btnRun.disabled = true;
-  setToast('Agent đang tính toán trên FastAPI...');
+  setToast('Đang giải...');
 
   try {
     const res = await fetch('/api/solve', {
@@ -328,17 +383,24 @@ async function runAgent() {
         initial_state: initialState,
         goal_state: goalState,
         algorithm: algoSelect.value,
-        depth_limit: getSafeDepthLimit()
+        depth_limit: getSafeDepthLimit(),
+        action_costs: actionCosts
       })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(extractApiError(data, 'Lỗi từ Backend'));
 
+    const spec = algorithms.find(a => a.id === data.algorithm);
+    const costLabel = data.solved && spec && spec.needs_action_costs
+      ? `Cost: ${formatNum(data.total_cost)}`
+      : null;
+
     setMetrics(
       data.solved ? data.steps.toLocaleString() : 'N/A',
       data.expanded_nodes.toLocaleString(),
       data.max_frontier.toLocaleString(),
-      `${Number(data.time_ms).toFixed(2)} ms`
+      `${Number(data.time_ms).toFixed(2)} ms`,
+      costLabel
     );
 
     solutionStates = data.states || [];
@@ -350,7 +412,10 @@ async function runAgent() {
     updatePlaybackUI();
 
     if (data.solved) {
-      setToast(`✦ ${data.message} (<strong>${data.steps.toLocaleString()} bước</strong> • ${Number(data.time_ms).toFixed(2)} ms)`, 'ok');
+      const note = isPathTruncated
+        ? ` • hiển thị ${solutionMoves.length}/${data.steps.toLocaleString()} bước`
+        : '';
+      setToast(`✦ Hoàn tất — <strong>${data.algorithm_name}</strong>${note}`, 'ok');
       if (solutionStates.length > 1) startPlayback();
     } else {
       setToast(`⚠ ${data.message}`, 'err');
@@ -383,23 +448,34 @@ async function requestRandom(mode) {
 
 async function openBenchmark() {
   compareModal.classList.remove('hidden');
-  benchmarkBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Đang chạy so sánh...</td></tr>`;
+  let actionCosts;
+  try {
+    actionCosts = getActionCosts();
+  } catch (err) {
+    benchmarkBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#fda4af;">${err.message}</td></tr>`;
+    return;
+  }
+
+  benchmarkBody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Đang chạy so sánh...</td></tr>`;
 
   try {
+    const reqVersion = benchmarkScope === 'all' ? 'all' : currentVersion;
     const res = await fetch('/api/benchmark', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         initial_state: initialState,
         goal_state: goalState,
-        depth_limit: getSafeDepthLimit()
+        version: reqVersion,
+        depth_limit: getSafeDepthLimit(),
+        action_costs: actionCosts
       })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(extractApiError(data, 'Không thể chạy so sánh'));
 
     if (!data.solvable) {
-      benchmarkBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#fda4af;">${data.message}</td></tr>`;
+      benchmarkBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#fda4af;">${data.message}</td></tr>`;
       return;
     }
 
@@ -407,16 +483,39 @@ async function openBenchmark() {
       <tr>
         <td><strong>${r.name}</strong></td>
         <td>${r.solved ? '<span class="tag-ok">Thành công</span>' : `<span class="tag-err">${r.message}</span>`}</td>
-        <td class="mono">${r.steps != null ? r.steps.toLocaleString() : '—'}</td>
+        <td class="mono">${formatNum(r.steps)}</td>
+        <td class="mono">${formatNum(r.total_cost)}</td>
         <td class="mono">${r.expanded_nodes.toLocaleString()}</td>
         <td class="mono">${r.max_frontier.toLocaleString()}</td>
         <td class="mono">${Number(r.time_ms).toFixed(2)}</td>
       </tr>
     `).join('');
   } catch (err) {
-    benchmarkBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#fda4af;">Lỗi: ${err.message}</td></tr>`;
+    benchmarkBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#fda4af;">Lỗi: ${err.message}</td></tr>`;
   }
 }
+
+document.querySelectorAll('.ver-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ver-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentVersion = btn.dataset.version;
+    renderAlgorithmOptions();
+    setToast(
+      currentVersion === 'classic'
+        ? 'Phiên bản: <strong>Nguyên mẫu</strong>'
+        : 'Phiên bản: <strong>Nâng cấp</strong>'
+    );
+  });
+});
+
+document.getElementById('btnResetCosts').addEventListener('click', () => {
+  costUpInput.value = DEFAULT_COSTS.UP;
+  costDownInput.value = DEFAULT_COSTS.DOWN;
+  costLeftInput.value = DEFAULT_COSTS.LEFT;
+  costRightInput.value = DEFAULT_COSTS.RIGHT;
+  setToast('Chi phí mặc định: UP/DOWN = 1, LEFT/RIGHT = 2.');
+});
 
 algoSelect.addEventListener('change', updateAlgoOptions);
 btnRun.addEventListener('click', runAgent);
@@ -429,9 +528,9 @@ btnReload.addEventListener('click', () => {
   setToast('Đã Reload về Initial State.');
 });
 
-document.querySelectorAll('.seg-btn').forEach(btn => {
+document.querySelectorAll('.seg-btn[data-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.seg-btn[data-mode]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     configMode = btn.dataset.mode;
     swapSelection = null;
@@ -470,6 +569,15 @@ speedSelect.addEventListener('change', () => { if (playTimer) startPlayback(); }
 document.getElementById('btnOpenCompare').addEventListener('click', openBenchmark);
 document.getElementById('btnCloseCompare').addEventListener('click', () => compareModal.classList.add('hidden'));
 compareModal.addEventListener('click', e => { if (e.target === compareModal) compareModal.classList.add('hidden'); });
+
+document.querySelectorAll('.bm-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.bm-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    benchmarkScope = btn.dataset.scope;
+    openBenchmark();
+  });
+});
 
 // Dùng requestAnimationFrame thay vì setInterval để đồng bộ với tần số quét màn hình và tự tạm dừng khi đổi tab
 function initStarfield() {
@@ -516,7 +624,6 @@ function initStarfield() {
   requestAnimationFrame(tick);
 }
 
-// Chuẩn hóa độ lệch chuột về [-1, 1] quanh tâm bàn cờ rồi ánh xạ sang góc nghiêng ±7° để hiệu ứng 3D mượt và không quá gắt
 function init3DTilt() {
   const stage = document.querySelector('.center-stage');
   const pedestal = document.getElementById('boardPedestal');

@@ -1,7 +1,6 @@
 import random
 
-# Biểu diễn bàn cờ 3x3 bằng tuple 9 số nguyên (0 là ô trống).
-# Chọn tuple thay vì tuple bất biến (immutable) -> hashable -> đưa được vào set/dict để tra cứu O(1).
+# Dùng tuple thay vì list vì tuple bất biến (hashable) -> đưa được vào set/dict để tra cứu O(1).
 DEFAULT_GOAL = (1, 2, 3, 4, 5, 6, 7, 8, 0)
 DEFAULT_INITIAL = (1, 2, 3, 4, 0, 6, 7, 5, 8)
 
@@ -12,17 +11,35 @@ DIRECTIONS = (
     (0, 1, "RIGHT"),
 )
 
+DEFAULT_ACTION_COSTS: dict[str, float] = {
+    "UP": 1.0,
+    "DOWN": 1.0,
+    "LEFT": 2.0,
+    "RIGHT": 2.0,
+}
+
 
 def validate_state(values) -> tuple[int, ...]:
-    """Chuẩn hóa sang tuple và đảm bảo trạng thái là một hoán vị hợp lệ của 0..8."""
     state = tuple(int(x) for x in values)
     if len(state) != 9 or set(state) != set(range(9)):
         raise ValueError("Trạng thái phải gồm đúng 9 số duy nhất từ 0 đến 8.")
     return state
 
 
+def validate_action_costs(costs: dict[str, float] | None) -> dict[str, float]:
+    """UCS yêu cầu mọi chi phí bước đi > 0 để đảm bảo tính tối ưu và tránh chu trình âm."""
+    merged = dict(DEFAULT_ACTION_COSTS)
+    if costs is not None:
+        for action in ("UP", "DOWN", "LEFT", "RIGHT"):
+            if action in costs:
+                val = float(costs[action])
+                if val <= 0:
+                    raise ValueError(f"Chi phí của hành động {action} phải lớn hơn 0.")
+                merged[action] = val
+    return merged
+
+
 def count_inversions(state: tuple[int, ...]) -> int:
-    """Đếm số cặp nghịch thế (a đứng trước b nhưng a > b), luôn loại bỏ ô trống 0."""
     tiles = [x for x in state if x != 0]
     inversions = 0
     for i in range(len(tiles)):
@@ -33,18 +50,12 @@ def count_inversions(state: tuple[int, ...]) -> int:
 
 
 def is_solvable(initial: tuple[int, ...], goal: tuple[int, ...]) -> bool:
-    """
-    Bất biến toán học của 8-Puzzle (3x3): mọi nước đi trượt ô đều giữ nguyên tính chẵn/lẻ
-    của số cặp nghịch thế (trượt ngang không đổi thứ tự; trượt dọc đổi vị trí qua 2 ô -> ±2 hoặc 0).
-    So sánh parity giữa initial và goal giúp kiểm tra chính xác cho MỌI Goal State tùy chỉnh trong O(1).
-    """
+    """Bất biến 8-Puzzle: mọi bước trượt ô giữ nguyên tính chẵn/lẻ số cặp nghịch thế (đúng cho mọi Goal tùy chỉnh)."""
     return (count_inversions(initial) % 2) == (count_inversions(goal) % 2)
 
 
 def get_neighbors(state: tuple[int, ...]):
-    """Sinh danh sách (next_state, action, moved_tile) từ vị trí ô trống hiện tại."""
     blank_idx = state.index(0)
-    # Chuyển chỉ số 1 chiều (0..8) sang tọa độ 2 chiều (row, col) bằng một phép chia lấy thương & dư
     row, col = divmod(blank_idx, 3)
 
     neighbors = []
@@ -61,17 +72,12 @@ def get_neighbors(state: tuple[int, ...]):
 
 
 def generate_random_state(goal: tuple[int, ...], min_steps: int = 8, max_steps: int = 14) -> tuple[int, ...]:
-    """
-    Đi ngẫu nhiên ngược từ Goal thay vì xáo trộn bừa 9 số:
-    - Luôn đảm bảo 100% tồn tại lời giải (không dính 50% trường hợp vô nghiệm).
-    - Khống chế độ sâu trong tầm 8..14 bước để tìm kiếm mù (BFS/DFS) chạy mượt khi demo.
-    """
+    """Đi ngược ngẫu nhiên từ Goal để luôn đảm bảo 100% có nghiệm và độ sâu vừa tầm cho tìm kiếm mù."""
     steps = random.randint(min_steps, max_steps)
     state = goal
     prev_state = None
 
     for _ in range(steps):
-        # Loại bỏ trạng thái ngay trước đó để tránh hiện tượng bước tới rồi giật lùi vô ích
         candidates = [ns for ns, _, _ in get_neighbors(state) if ns != prev_state]
         prev_state = state
         state = random.choice(candidates)
@@ -82,7 +88,6 @@ def generate_random_state(goal: tuple[int, ...], min_steps: int = 8, max_steps: 
 
 
 def generate_random_goal() -> tuple[int, ...]:
-    """Sinh một Goal State ngẫu nhiên bất kỳ (mọi hoán vị 0..8 đều hợp lệ làm đích)."""
     nums = list(range(9))
     random.shuffle(nums)
     return tuple(nums)

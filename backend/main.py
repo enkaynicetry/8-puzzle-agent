@@ -8,21 +8,22 @@ from pydantic import BaseModel, Field
 
 from .algorithms.registry import ALGORITHMS
 from .puzzle import (
+    DEFAULT_ACTION_COSTS,
     DEFAULT_GOAL,
     generate_random_goal,
     generate_random_state,
     is_solvable,
+    validate_action_costs,
     validate_state,
 )
 
-# Tính đường dẫn tuyệt đối dựa theo vị trí file main.py để chạy đúng dù mở uvicorn từ thư mục nào
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 
 app = FastAPI(
     title="8-Puzzle Autoplay API",
-    version="1.0.0",
-    description="Backend FastAPI cho hệ thống Agent giải 8-Puzzle.",
+    version="1.1.0",
+    description="Backend FastAPI cho hệ thống Agent giải 8-Puzzle (hỗ trợ 2 phiên bản: Nâng cấp & Nguyên mẫu + UCS có chi phí tùy chỉnh).",
 )
 
 app.add_middleware(
@@ -34,17 +35,19 @@ app.add_middleware(
 
 
 class SolveRequest(BaseModel):
-    """Pydantic schema chặn dữ liệu sai kiểu/thiếu phần tử (HTTP 422) trước khi chạm tới lõi AI."""
     initial_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[2, 3, 6, 1, 5, 8, 4, 7, 0]])
     goal_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[1, 2, 3, 4, 5, 6, 7, 8, 0]])
-    algorithm: str = Field(default="bfs", examples=["bfs"])
+    algorithm: str = Field(default="bfs", examples=["ucs"])
     depth_limit: int = Field(default=25, ge=5, le=60)
+    action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
 
 
 class BenchmarkRequest(BaseModel):
     initial_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[2, 3, 6, 1, 5, 8, 4, 7, 0]])
     goal_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[1, 2, 3, 4, 5, 6, 7, 8, 0]])
+    version: Literal["optimized", "classic", "all"] = "optimized"
     depth_limit: int = Field(default=25, ge=5, le=60)
+    action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
 
 
 class RandomRequest(BaseModel):
@@ -63,13 +66,16 @@ def get_algorithms():
     items = [
         {
             "id": spec["id"],
+            "base_id": spec["base_id"],
             "name": spec["name"],
             "group": spec["group"],
+            "version": spec["version"],
             "needs_depth_limit": spec["needs_depth_limit"],
+            "needs_action_costs": spec["needs_action_costs"],
         }
         for spec in ALGORITHMS.values()
     ]
-    return {"algorithms": items}
+    return {"algorithms": items, "default_action_costs": DEFAULT_ACTION_COSTS}
 
 
 @app.post("/api/random")
@@ -95,6 +101,7 @@ def solve_puzzle(req: SolveRequest):
     try:
         initial = validate_state(req.initial_state)
         goal = validate_state(req.goal_state)
+        costs = validate_action_costs(req.action_costs)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -105,14 +112,21 @@ def solve_puzzle(req: SolveRequest):
         )
 
     spec = ALGORITHMS[req.algorithm]
-    res = spec["solver"](initial, goal, depth_limit=req.depth_limit)
+    res = spec["solver"](
+        initial,
+        goal,
+        depth_limit=req.depth_limit,
+        action_costs=costs,
+    )
 
     return {
         "algorithm": spec["id"],
         "algorithm_name": spec["name"],
+        "version": spec["version"],
         "solvable": is_solvable(initial, goal),
         "solved": res.solved,
         "steps": res.steps,
+        "total_cost": res.cost,
         "path_truncated": res.path_truncated,
         "states": res.states,
         "moves": res.moves,
@@ -128,6 +142,7 @@ def benchmark_all(req: BenchmarkRequest):
     try:
         initial = validate_state(req.initial_state)
         goal = validate_state(req.goal_state)
+        costs = validate_action_costs(req.action_costs)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -140,13 +155,22 @@ def benchmark_all(req: BenchmarkRequest):
 
     results = []
     for spec in ALGORITHMS.values():
-        res = spec["solver"](initial, goal, depth_limit=req.depth_limit)
+        if req.version != "all" and spec["version"] != req.version:
+            continue
+        res = spec["solver"](
+            initial,
+            goal,
+            depth_limit=req.depth_limit,
+            action_costs=costs,
+        )
         results.append(
             {
                 "id": spec["id"],
                 "name": spec["name"],
+                "version": spec["version"],
                 "solved": res.solved,
                 "steps": res.steps if res.solved else None,
+                "total_cost": res.cost,
                 "expanded_nodes": res.expanded_nodes,
                 "max_frontier": res.max_frontier,
                 "time_ms": round(res.time_ms, 3),

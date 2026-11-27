@@ -16,9 +16,15 @@
 │   ├── puzzle.py                # Luật chơi 8-Puzzle, kiểm tra tính giải được, sinh đề Random
 │   └── algorithms/              # Kiến trúc Modular: 1 thuật toán = 1 file
 │       ├── base.py              # Node (__slots__), SolveResult, truy vết 1 lần
-│       ├── bfs.py               # Breadth-First Search
-│       ├── dfs.py               # Depth-First Search (Graph-Search DFS thuần)
-│       └── registry.py          # Bảng đăng ký trung tâm ALGORITHMS
+│       ├── optimized/           # Phiên bản Nâng cấp (deque, visited set, heapq + Lazy Deletion)
+│       │   ├── bfs.py
+│       │   ├── dfs.py
+│       │   └── ucs.py
+│       ├── classic/             # Phiên bản Nguyên mẫu theo đúng bài thực hành trên lớp
+│       │   ├── bfs_classic.py
+│       │   ├── dfs_classic.py
+│       │   └── ucs_classic.py
+│       └── registry.py          # Bảng đăng ký trung tâm ALGORITHMS (hỗ trợ 2 phiên bản)
 └── frontend/
     ├── index.html               # Khung giao diện tối giản 3 cột
     ├── style.css                # Giao diện Ethereal 3D & Glassmorphism

@@ -1,24 +1,74 @@
-from ..puzzle import DEFAULT_GOAL, DEFAULT_INITIAL
-from .bfs import bfs
-from .dfs import dfs
+from ..puzzle import DEFAULT_ACTION_COSTS, DEFAULT_GOAL, DEFAULT_INITIAL
+from .classic.bfs_classic import bfs_classic
+from .classic.dfs_classic import dfs_classic
+from .classic.ucs_classic import ucs_classic
+from .optimized.bfs import bfs
+from .optimized.dfs import dfs
+from .optimized.ucs import ucs
 
-# Registry Pattern (Open/Closed Principle):
-# Mở rộng thêm thuật toán mới (DLS, UCS, IDDFS, Greedy, A*, ...) bằng cách thêm file trong thư mục này
-# và khai báo 1 mục tại đây — không cần sửa các câu lệnh rẽ nhánh trong FastAPI hay Frontend.
+# Registry Pattern (Open/Closed Principle) hỗ trợ song song 2 phiên bản:
+# - "optimized": bản nâng cấp (deque O(1), visited set O(1), heapq O(log N) + Lazy Deletion)
+# - "classic":   bản nguyên mẫu theo đúng cấu trúc bài thực hành trên lớp (Problem, list, sort, quét frontier)
 ALGORITHMS = {
     "bfs": {
         "id": "bfs",
+        "base_id": "bfs",
         "name": "BFS — Breadth-First Search",
         "group": "Uninformed Search",
+        "version": "optimized",
         "needs_depth_limit": False,
+        "needs_action_costs": False,
         "solver": bfs,
     },
     "dfs": {
         "id": "dfs",
+        "base_id": "dfs",
         "name": "DFS — Depth-First Search",
         "group": "Uninformed Search",
+        "version": "optimized",
         "needs_depth_limit": False,
+        "needs_action_costs": False,
         "solver": dfs,
+    },
+    "ucs": {
+        "id": "ucs",
+        "base_id": "ucs",
+        "name": "UCS — Uniform Cost Search",
+        "group": "Uninformed Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": True,
+        "solver": ucs,
+    },
+    "bfs_classic": {
+        "id": "bfs_classic",
+        "base_id": "bfs",
+        "name": "BFS — Breadth-First Search (Nguyên mẫu)",
+        "group": "Uninformed Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": bfs_classic,
+    },
+    "dfs_classic": {
+        "id": "dfs_classic",
+        "base_id": "dfs",
+        "name": "DFS — Depth-First Search (Nguyên mẫu)",
+        "group": "Uninformed Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": dfs_classic,
+    },
+    "ucs_classic": {
+        "id": "ucs_classic",
+        "base_id": "ucs",
+        "name": "UCS — Uniform Cost Search (Nguyên mẫu)",
+        "group": "Uninformed Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": True,
+        "solver": ucs_classic,
     },
 }
 
@@ -30,11 +80,12 @@ if __name__ == "__main__":
     ]
 
     for label, start in test_cases:
-        print(f"\n=== Test: {label} ===")
+        print(f"\n=== Test: {label} (Costs: {DEFAULT_ACTION_COSTS}) ===")
         for algo_id, spec in ALGORITHMS.items():
-            res = spec["solver"](start, DEFAULT_GOAL)
+            res = spec["solver"](start, DEFAULT_GOAL, action_costs=DEFAULT_ACTION_COSTS)
+            cost_str = f"{res.cost:g}" if res.cost is not None else "—"
             print(
-                f"{algo_id.upper():4s} | solved={str(res.solved):5s} "
-                f"| steps={res.steps:6d} | expanded={res.expanded_nodes:6d} "
-                f"| max_frontier={res.max_frontier:6d} | time={res.time_ms:6.2f} ms"
+                f"{algo_id:12s} | solved={str(res.solved):5s} "
+                f"| steps={res.steps:6d} | cost={cost_str:>6s} "
+                f"| expanded={res.expanded_nodes:6d} | time={res.time_ms:7.2f} ms"
             )

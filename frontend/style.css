@@ -27,7 +27,6 @@ html, body {
 
 .hidden { display: none !important; }
 
-/* pointer-events: none để lớp nền cố định không chặn tương tác chuột xuống các nút phía trên */
 .sky-backdrop {
   position: fixed;
   inset: 0;
@@ -167,7 +166,6 @@ html, body {
 
 .panel-col { display: flex; flex-direction: column; gap: 18px; }
 
-/* Glassmorphism: nền trong suốt nhẹ + backdrop-filter blur + viền sáng hắt mép trên (inset) */
 .glass-card {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.035) 100%);
   backdrop-filter: blur(24px);
@@ -192,6 +190,27 @@ html, body {
 
 .field { margin-bottom: 14px; }
 .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-soft); margin-bottom: 7px; }
+.field-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+.field-label-row label { margin-bottom: 0; }
+
+.link-btn {
+  border: none; background: transparent; color: var(--aurora);
+  font-family: inherit; font-size: 11px; font-weight: 600;
+  cursor: pointer; opacity: 0.85; transition: opacity 0.15s;
+}
+.link-btn:hover { opacity: 1; text-decoration: underline; }
+
+.cost-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.cost-item {
+  display: flex !important; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 5px 8px; border-radius: 10px; margin-bottom: 0 !important;
+  background: rgba(11, 7, 29, 0.52); border: 1px solid rgba(255, 255, 255, 0.11);
+}
+.cost-item span { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-soft); white-space: nowrap; }
+.cost-item input {
+  width: 54px; padding: 4px 6px; text-align: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+}
 
 select, input[type="number"], input[type="text"] {
   width: 100%;
@@ -236,7 +255,6 @@ select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px
     inset 0 1px 1px rgba(255, 255, 255, 0.6);
 }
 
-/* Khi nhấn nút, giảm chiều cao bóng cứng (5px -> 2px) kết hợp translateY(3px) tạo cảm giác nhấn phím cơ 3D */
 .btn-dreamy:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow: 0 2px 0 rgba(76, 29, 149, 0.72);
@@ -352,7 +370,6 @@ select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px
   to   { transform: scale(1.08); opacity: 1; }
 }
 
-/* perspective đặt trên khung cha tạo khoảng cách "mắt người nhìn" để rotateX/Y ra khối 3D thật */
 .board-scene { perspective: 1150px; position: relative; z-index: 2; }
 
 .board-pedestal {
@@ -370,7 +387,6 @@ select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px
   );
   backdrop-filter: blur(26px);
   border: 1.5px solid rgba(255, 255, 255, 0.24);
-  /* Bóng cứng 14px + 16px tạo độ dày bệ pha lê 3D; bóng mờ 70px tạo cảm giác bệ lơ lửng */
   box-shadow:
     0 14px 0 rgba(27, 18, 66, 0.85),
     0 16px 0 rgba(192, 132, 252, 0.24),
@@ -421,7 +437,6 @@ select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px
     background 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
-/* Lớp phản chiếu ánh sáng ở nửa trên giúp viên gạch có chất liệu pha lê / thủy tinh */
 .tile::before {
   content: '';
   position: absolute; inset: 3px 6px auto 6px; height: 36%;
@@ -490,6 +505,7 @@ select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px
 
 .m-label { font-size: 11px; color: var(--text-soft); }
 .m-val { font-family: 'JetBrains Mono', monospace; font-size: 19px; font-weight: 700; }
+.m-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--aurora); opacity: 0.9; }
 .val-mint { color: var(--mint); }
 .val-sky  { color: var(--aurora); }
 .val-rose { color: #f9a8d4; }
@@ -535,8 +551,9 @@ select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px
   background: rgba(7, 4, 20, 0.72); backdrop-filter: blur(10px);
   display: grid; place-items: center; padding: 20px;
 }
-.modal-card { width: min(820px, 95vw); max-height: 85vh; overflow: auto; background: rgba(21, 14, 48, 0.9); }
-.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.modal-card { width: min(880px, 95vw); max-height: 85vh; overflow: auto; background: rgba(21, 14, 48, 0.9); }
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.modal-head-actions { display: flex; align-items: center; gap: 10px; }
 .modal-head h2 { font-size: 16px; font-weight: 700; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }

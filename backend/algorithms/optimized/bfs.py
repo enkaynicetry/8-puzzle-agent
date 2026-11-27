@@ -1,24 +1,19 @@
 from collections import deque
 import time
 
-from ..puzzle import get_neighbors, is_solvable
-from .base import DEFAULT_MAX_NODES, Node, SolveResult, reconstruct_path
+from ...puzzle import get_neighbors, is_solvable
+from ..base import DEFAULT_MAX_NODES, Node, SolveResult, reconstruct_path
 
 
 def bfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResult:
-    """
-    Breadth-First Search tối ưu cho 8-Puzzle:
-    - Mở rộng theo từng lớp độ sâu -> đảm bảo tìm được đường đi ngắn nhất (khi mỗi bước chi phí = 1).
-    - Tham số `**_` cho phép nhận chữ ký gọi chung từ FastAPI mà không lỗi khi có tham số thừa (như depth_limit).
-    """
-    # perf_counter() đo thời gian thực thi chính xác mức micro-giây và không bị lệch khi đồng hồ hệ thống đổi
+    """BFS tối ưu: deque O(1) + visited set O(1); `**_` cho phép nhận chữ ký gọi chung từ FastAPI."""
     t0 = time.perf_counter()
 
     if not is_solvable(initial, goal):
         return SolveResult(
             solved=False,
             time_ms=(time.perf_counter() - t0) * 1000,
-            message="Initial và Goal khác tính chẵn/lẻ cặp nghịch thế nên vô nghiệm.",
+            message="Trạng thái vô nghiệm.",
         )
 
     if initial == goal:
@@ -29,7 +24,7 @@ def bfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResul
             expanded_nodes=0,
             max_frontier=1,
             time_ms=(time.perf_counter() - t0) * 1000,
-            message="Trạng thái ban đầu đã trùng với Goal.",
+            message="Đã ở trạng thái đích.",
         )
 
     # Dùng deque thay vì list để popleft() đạt O(1) thay vì O(N) khi dịch mảng
@@ -68,7 +63,7 @@ def bfs(initial, goal, *, max_nodes: int = DEFAULT_MAX_NODES, **_) -> SolveResul
                     expanded_nodes=expanded,
                     max_frontier=max_frontier,
                     time_ms=(time.perf_counter() - t0) * 1000,
-                    message="BFS tìm thấy lời giải ngắn nhất (tối ưu).",
+                    message="Thành công.",
                 )
 
             frontier.append(child)
