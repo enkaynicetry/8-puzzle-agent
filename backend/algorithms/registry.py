@@ -6,6 +6,7 @@ from .classic.dls_classic import dls_classic
 from .optimized.bfs import bfs
 from .optimized.dfs import dfs
 from .optimized.ucs import ucs
+from .optimized.dls import dls
 
 # Registry Pattern (Open/Closed Principle) hỗ trợ song song 2 phiên bản:
 # - "optimized": bản nâng cấp (deque O(1), visited set O(1), heapq O(log N) + Lazy Deletion)
@@ -41,6 +42,16 @@ ALGORITHMS = {
         "needs_action_costs": True,
         "solver": ucs,
     },
+    "dls": {
+        "id": "dls",
+        "base_id": "dls",
+        "name": "DLS — Depth-Limited Search",
+        "group": "Uninformed Search",
+        "version": "optimized",
+        "needs_depth_limit": True,
+        "needs_action_costs": False,
+        "solver": dls,
+    },
     "bfs_classic": {
         "id": "bfs_classic",
         "base_id": "bfs",
@@ -74,7 +85,7 @@ ALGORITHMS = {
     "dls_classic": {
         "id": "dls_classic",
         "base_id": "dls",
-        "name": "DLS - Depth-Limited Search (Nguyên mẫu)",
+        "name": "DLS — Depth-Limited Search (Nguyên mẫu)",
         "group": "Uninformed Search",
         "version": "classic",
         "needs_depth_limit": True,

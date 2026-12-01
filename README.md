@@ -19,10 +19,12 @@
 │       ├── optimized/           # Phiên bản Nâng cấp (deque, visited set, heapq + Lazy Deletion)
 │       │   ├── bfs.py
 │       │   ├── dfs.py
+│       │   ├── dls.py
 │       │   └── ucs.py
 │       ├── classic/             # Phiên bản Nguyên mẫu theo đúng bài thực hành trên lớp
 │       │   ├── bfs_classic.py
 │       │   ├── dfs_classic.py
+│       │   ├── dls_classic.py
 │       │   └── ucs_classic.py
 │       └── registry.py          # Bảng đăng ký trung tâm ALGORITHMS (hỗ trợ 2 phiên bản)
 └── frontend/
