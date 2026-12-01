@@ -82,7 +82,7 @@ function parseStateString(text) {
 
 function getSafeDepthLimit() {
   const raw = Number(depthLimitInput.value);
-  const clamped = Math.max(5, Math.min(60, Number.isFinite(raw) ? Math.round(raw) : 25));
+  const clamped = Math.max(0, Math.min(60, Number.isFinite(raw) ? Math.round(raw) : 25));
   depthLimitInput.value = clamped;
   return clamped;
 }

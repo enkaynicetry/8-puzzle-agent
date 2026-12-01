@@ -38,7 +38,7 @@ class SolveRequest(BaseModel):
     initial_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[2, 3, 6, 1, 5, 8, 4, 7, 0]])
     goal_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[1, 2, 3, 4, 5, 6, 7, 8, 0]])
     algorithm: str = Field(default="bfs", examples=["ucs"])
-    depth_limit: int = Field(default=25, ge=5, le=60)
+    depth_limit: int = Field(default=25, ge=0, le=60)
     action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
 
 
@@ -46,7 +46,7 @@ class BenchmarkRequest(BaseModel):
     initial_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[2, 3, 6, 1, 5, 8, 4, 7, 0]])
     goal_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[1, 2, 3, 4, 5, 6, 7, 8, 0]])
     version: Literal["optimized", "classic", "all"] = "optimized"
-    depth_limit: int = Field(default=25, ge=5, le=60)
+    depth_limit: int = Field(default=25, ge=0, le=60)
     action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
 
 

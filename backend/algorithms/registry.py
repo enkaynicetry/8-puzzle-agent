@@ -2,6 +2,7 @@ from ..puzzle import DEFAULT_ACTION_COSTS, DEFAULT_GOAL, DEFAULT_INITIAL
 from .classic.bfs_classic import bfs_classic
 from .classic.dfs_classic import dfs_classic
 from .classic.ucs_classic import ucs_classic
+from .classic.dls_classic import dls_classic
 from .optimized.bfs import bfs
 from .optimized.dfs import dfs
 from .optimized.ucs import ucs
@@ -69,6 +70,16 @@ ALGORITHMS = {
         "needs_depth_limit": False,
         "needs_action_costs": True,
         "solver": ucs_classic,
+    },
+    "dls_classic": {
+        "id": "dls_classic",
+        "base_id": "dls",
+        "name": "DLS - Depth-Limited Search (Nguyên mẫu)",
+        "group": "Uninformed Search",
+        "version": "classic",
+        "needs_depth_limit": True,
+        "needs_action_costs": False,
+        "solver": dls_classic,
     },
 }
 
