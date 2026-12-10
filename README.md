@@ -14,17 +14,24 @@
 ├── backend/
 │   ├── main.py                  # FastAPI server, Pydantic schemas, REST API & StaticFiles
 │   ├── puzzle.py                # Luật chơi 8-Puzzle, kiểm tra tính giải được, sinh đề Random
+│   ├── heuristics.py            # Khoảng cách Manhattan (thường & Weighted Manhattan bảng tra O(1))
 │   └── algorithms/              # Kiến trúc Modular: 1 thuật toán = 1 file
 │       ├── base.py              # Node (__slots__), SolveResult, truy vết 1 lần
-│       ├── optimized/           # Phiên bản Nâng cấp (deque, visited set, heapq + Lazy Deletion)
+│       ├── optimized/           # Phiên bản Nâng cấp (deque, visited set, heapq, best_depth)
+│       │   ├── astar.py
 │       │   ├── bfs.py
 │       │   ├── dfs.py
 │       │   ├── dls.py
+│       │   ├── gbfs.py
+│       │   ├── ids.py
 │       │   └── ucs.py
 │       ├── classic/             # Phiên bản Nguyên mẫu theo đúng bài thực hành trên lớp
+│       │   ├── astar_classic.py
 │       │   ├── bfs_classic.py
 │       │   ├── dfs_classic.py
 │       │   ├── dls_classic.py
+│       │   ├── gbfs_classic.py
+│       │   ├── ids_classic.py
 │       │   └── ucs_classic.py
 │       └── registry.py          # Bảng đăng ký trung tâm ALGORITHMS (hỗ trợ 2 phiên bản)
 └── frontend/

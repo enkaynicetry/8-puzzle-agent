@@ -1,12 +1,18 @@
 from ..puzzle import DEFAULT_ACTION_COSTS, DEFAULT_GOAL, DEFAULT_INITIAL
+from .classic.astar_classic import astar_classic
 from .classic.bfs_classic import bfs_classic
 from .classic.dfs_classic import dfs_classic
-from .classic.ucs_classic import ucs_classic
 from .classic.dls_classic import dls_classic
+from .classic.gbfs_classic import gbfs_classic
+from .classic.ids_classic import ids_classic
+from .classic.ucs_classic import ucs_classic
+from .optimized.astar import astar
 from .optimized.bfs import bfs
 from .optimized.dfs import dfs
-from .optimized.ucs import ucs
 from .optimized.dls import dls
+from .optimized.gbfs import gbfs
+from .optimized.ids import ids
+from .optimized.ucs import ucs
 
 # Registry Pattern (Open/Closed Principle) hỗ trợ song song 2 phiên bản:
 # - "optimized": bản nâng cấp (deque O(1), visited set O(1), heapq O(log N) + Lazy Deletion)
@@ -52,6 +58,36 @@ ALGORITHMS = {
         "needs_action_costs": False,
         "solver": dls,
     },
+    "ids": {
+        "id": "ids",
+        "base_id": "ids",
+        "name": "IDS — Iterative Deepening Search",
+        "group": "Uninformed Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": ids,
+    },
+    "gbfs": {
+        "id": "gbfs",
+        "base_id": "gbfs",
+        "name": "GBFS — Greedy Best-First Search",
+        "group": "Informed Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": gbfs,
+    },
+    "astar": {
+        "id": "astar",
+        "base_id": "astar",
+        "name": "A* — A-Star Search",
+        "group": "Informed Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": True,
+        "solver": astar,
+    },
     "bfs_classic": {
         "id": "bfs_classic",
         "base_id": "bfs",
@@ -91,6 +127,36 @@ ALGORITHMS = {
         "needs_depth_limit": True,
         "needs_action_costs": False,
         "solver": dls_classic,
+    },
+    "ids_classic": {
+        "id": "ids_classic",
+        "base_id": "ids",
+        "name": "IDS — Iterative Deepening Search (Nguyên mẫu)",
+        "group": "Uninformed Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": ids_classic,
+    },
+    "gbfs_classic": {
+        "id": "gbfs_classic",
+        "base_id": "gbfs",
+        "name": "GBFS — Greedy Best-First Search (Nguyên mẫu)",
+        "group": "Informed Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": gbfs_classic,
+    },
+    "astar_classic": {
+        "id": "astar_classic",
+        "base_id": "astar",
+        "name": "A* — A-Star Search (Nguyên mẫu)",
+        "group": "Informed Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": True,
+        "solver": astar_classic,
     },
 }
 

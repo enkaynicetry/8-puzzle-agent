@@ -223,7 +223,7 @@ select, input[type="number"], input[type="text"] {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-select option { background: #171036; color: var(--text); }
+select option, select optgroup { background: #171036; color: var(--text); }
 select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px rgba(183, 148, 244, 0.22); }
 
 .agent-actions { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; margin-top: 6px; }
@@ -560,5 +560,5 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 11px 10px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
 th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-soft); }
 td.mono { font-family: 'JetBrains Mono', monospace; }
-.tag-ok { color: var(--mint); background: rgba(110, 231, 183, 0.14); padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-.tag-err { color: var(--danger); background: rgba(244, 63, 94, 0.15); padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.tag-ok { display: inline-block; white-space: nowrap; color: var(--mint); background: rgba(110, 231, 183, 0.14); padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.tag-err { display: inline-block; white-space: nowrap; color: var(--danger); background: rgba(244, 63, 94, 0.15); padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }

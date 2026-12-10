@@ -134,8 +134,18 @@ function renderAlgorithmOptions(preferredBaseId = null) {
   const targetBase = preferredBaseId || (currentSpec ? currentSpec.base_id : null);
   const filtered = algorithms.filter(a => a.version === currentVersion);
 
-  algoSelect.innerHTML = filtered
-    .map(a => `<option value="${a.id}">${a.name}</option>`)
+  const grouped = {};
+  for (const a of filtered) {
+    if (!grouped[a.group]) grouped[a.group] = [];
+    grouped[a.group].push(a);
+  }
+
+  algoSelect.innerHTML = Object.entries(grouped)
+    .map(([group, items]) => `
+      <optgroup label="${group}">
+        ${items.map(a => `<option value="${a.id}">${a.name}</option>`).join('')}
+      </optgroup>
+    `)
     .join('');
 
   if (targetBase) {
@@ -456,6 +466,12 @@ async function openBenchmark() {
     return;
   }
 
+  const depthLim = getSafeDepthLimit();
+  const subEl = document.getElementById('benchmarkSubtitle');
+  if (subEl) {
+    subEl.textContent = `Initial: [${initialState.join(' ')}] • Depth: ${depthLim} • Cost: ${actionCosts.UP}/${actionCosts.DOWN}/${actionCosts.LEFT}/${actionCosts.RIGHT}`;
+  }
+
   benchmarkBody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Đang chạy so sánh...</td></tr>`;
 
   try {
@@ -467,7 +483,7 @@ async function openBenchmark() {
         initial_state: initialState,
         goal_state: goalState,
         version: reqVersion,
-        depth_limit: getSafeDepthLimit(),
+        depth_limit: depthLim,
         action_costs: actionCosts
       })
     });
