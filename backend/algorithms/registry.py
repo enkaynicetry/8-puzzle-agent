@@ -5,6 +5,7 @@ from .classic.dfs_classic import dfs_classic
 from .classic.dls_classic import dls_classic
 from .classic.gbfs_classic import gbfs_classic
 from .classic.ids_classic import ids_classic
+from .classic.rbfs_classic import rbfs_classic
 from .classic.ucs_classic import ucs_classic
 from .optimized.astar import astar
 from .optimized.bfs import bfs
@@ -12,6 +13,7 @@ from .optimized.dfs import dfs
 from .optimized.dls import dls
 from .optimized.gbfs import gbfs
 from .optimized.ids import ids
+from .optimized.rbfs import rbfs
 from .optimized.ucs import ucs
 
 # Registry Pattern (Open/Closed Principle) hỗ trợ song song 2 phiên bản:
@@ -88,6 +90,16 @@ ALGORITHMS = {
         "needs_action_costs": True,
         "solver": astar,
     },
+    "rbfs": {
+        "id": "rbfs",
+        "base_id": "rbfs",
+        "name": "RBFS — Recursive Best-First Search",
+        "group": "Informed Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": True,
+        "solver": rbfs,
+    },
     "bfs_classic": {
         "id": "bfs_classic",
         "base_id": "bfs",
@@ -157,6 +169,16 @@ ALGORITHMS = {
         "needs_depth_limit": False,
         "needs_action_costs": True,
         "solver": astar_classic,
+    },
+    "rbfs_classic": {
+        "id": "rbfs_classic",
+        "base_id": "rbfs",
+        "name": "RBFS — Recursive Best-First Search (Nguyên mẫu)",
+        "group": "Informed Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": True,
+        "solver": rbfs_classic,
     },
 }
 

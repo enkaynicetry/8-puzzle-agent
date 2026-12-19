@@ -24,6 +24,7 @@
 │       │   ├── dls.py
 │       │   ├── gbfs.py
 │       │   ├── ids.py
+│       │   ├── rbfs.py
 │       │   └── ucs.py
 │       ├── classic/             # Phiên bản Nguyên mẫu theo đúng bài thực hành trên lớp
 │       │   ├── astar_classic.py
@@ -32,6 +33,7 @@
 │       │   ├── dls_classic.py
 │       │   ├── gbfs_classic.py
 │       │   ├── ids_classic.py
+│       │   ├── rbfs_classic.py
 │       │   └── ucs_classic.py
 │       └── registry.py          # Bảng đăng ký trung tâm ALGORITHMS (hỗ trợ 2 phiên bản)
 └── frontend/
