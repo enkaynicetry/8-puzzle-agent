@@ -38,7 +38,8 @@ class SolveRequest(BaseModel):
     initial_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[2, 3, 6, 1, 5, 8, 4, 7, 0]])
     goal_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[1, 2, 3, 4, 5, 6, 7, 8, 0]])
     algorithm: str = Field(default="bfs", examples=["ucs"])
-    depth_limit: int = Field(default=25, ge=0, le=60)
+    depth_limit: int = Field(default=10, ge=0, le=60)
+    beam_width: int = Field(default=5, ge=1, le=50)
     action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
 
 
@@ -46,7 +47,8 @@ class BenchmarkRequest(BaseModel):
     initial_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[2, 3, 6, 1, 5, 8, 4, 7, 0]])
     goal_state: list[int] = Field(..., min_length=9, max_length=9, examples=[[1, 2, 3, 4, 5, 6, 7, 8, 0]])
     version: Literal["optimized", "classic", "all"] = "optimized"
-    depth_limit: int = Field(default=25, ge=0, le=60)
+    depth_limit: int = Field(default=10, ge=0, le=60)
+    beam_width: int = Field(default=5, ge=1, le=50)
     action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
 
 
@@ -72,6 +74,7 @@ def get_algorithms():
             "version": spec["version"],
             "needs_depth_limit": spec["needs_depth_limit"],
             "needs_action_costs": spec["needs_action_costs"],
+            "needs_beam_width": spec["needs_beam_width"],
         }
         for spec in ALGORITHMS.values()
     ]
@@ -116,6 +119,7 @@ def solve_puzzle(req: SolveRequest):
         initial,
         goal,
         depth_limit=req.depth_limit,
+        beam_width=req.beam_width,
         action_costs=costs,
     )
 
@@ -128,6 +132,7 @@ def solve_puzzle(req: SolveRequest):
         "steps": res.steps,
         "total_cost": res.cost,
         "path_truncated": res.path_truncated,
+        "conditional_plan": res.conditional_plan,
         "states": res.states,
         "moves": res.moves,
         "expanded_nodes": res.expanded_nodes,
@@ -161,6 +166,7 @@ def benchmark_all(req: BenchmarkRequest):
             initial,
             goal,
             depth_limit=req.depth_limit,
+            beam_width=req.beam_width,
             action_costs=costs,
         )
         results.append(

@@ -69,6 +69,11 @@
           <input type="number" id="depthLimit" value="10" min="0" max="60" />
         </div>
 
+        <div id="beamField" class="field hidden">
+          <label for="beamWidth">Độ rộng chùm tia (k)</label>
+          <input type="number" id="beamWidth" value="5" min="1" max="50" />
+        </div>
+
         <div class="agent-actions">
           <button id="btnRun" class="btn btn-dreamy">▶ Chạy Agent</button>
           <button id="btnReload" class="btn btn-glass">↺ Reload</button>
@@ -186,6 +191,7 @@
         <div id="traceList" class="trace-list">
           <span class="empty-trace">Chưa có lộ trình giải.</span>
         </div>
+        <pre id="planTreeBox" class="plan-tree hidden"></pre>
       </section>
     </aside>
   </main>

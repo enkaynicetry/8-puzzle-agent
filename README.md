@@ -18,6 +18,7 @@
 │   └── algorithms/              # Kiến trúc Modular: 1 thuật toán = 1 file
 │       ├── base.py              # Node (__slots__), SolveResult, truy vết 1 lần
 │       ├── optimized/           # Phiên bản Nâng cấp (deque, visited set, heapq, best_depth)
+│       │   ├── and_or.py
 │       │   ├── astar.py
 │       │   ├── bfs.py
 │       │   ├── dfs.py
@@ -25,10 +26,12 @@
 │       │   ├── gbfs.py
 │       │   ├── hill_climbing.py
 │       │   ├── ids.py
+│       │   ├── local_beam.py
 │       │   ├── rbfs.py
 │       │   ├── sa.py
 │       │   └── ucs.py
 │       ├── classic/             # Phiên bản Nguyên mẫu theo đúng bài thực hành trên lớp
+│       │   ├── and_or_classic.py
 │       │   ├── astar_classic.py
 │       │   ├── bfs_classic.py
 │       │   ├── dfs_classic.py
@@ -36,6 +39,7 @@
 │       │   ├── gbfs_classic.py
 │       │   ├── hill_climbing_classic.py
 │       │   ├── ids_classic.py
+│       │   ├── local_beam_classic.py
 │       │   ├── rbfs_classic.py
 │       │   ├── sa_classic.py
 │       │   └── ucs_classic.py

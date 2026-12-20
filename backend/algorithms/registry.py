@@ -1,4 +1,5 @@
 from ..puzzle import DEFAULT_ACTION_COSTS, DEFAULT_GOAL, DEFAULT_INITIAL
+from .classic.and_or_classic import and_or_classic
 from .classic.astar_classic import astar_classic
 from .classic.bfs_classic import bfs_classic
 from .classic.dfs_classic import dfs_classic
@@ -6,9 +7,11 @@ from .classic.dls_classic import dls_classic
 from .classic.gbfs_classic import gbfs_classic
 from .classic.hill_climbing_classic import hill_climbing_classic
 from .classic.ids_classic import ids_classic
+from .classic.local_beam_classic import local_beam_classic
 from .classic.rbfs_classic import rbfs_classic
 from .classic.sa_classic import simulated_annealing_classic
 from .classic.ucs_classic import ucs_classic
+from .optimized.and_or import and_or
 from .optimized.astar import astar
 from .optimized.bfs import bfs
 from .optimized.dfs import dfs
@@ -16,13 +19,12 @@ from .optimized.dls import dls
 from .optimized.gbfs import gbfs
 from .optimized.hill_climbing import hill_climbing
 from .optimized.ids import ids
+from .optimized.local_beam import local_beam
 from .optimized.rbfs import rbfs
 from .optimized.sa import simulated_annealing
 from .optimized.ucs import ucs
 
-# Registry Pattern (Open/Closed Principle) hỗ trợ song song 2 phiên bản:
-# - "optimized": bản nâng cấp (deque O(1), visited set O(1), heapq O(log N) + Lazy Deletion)
-# - "classic":   bản nguyên mẫu theo đúng cấu trúc bài thực hành trên lớp (Problem, list, sort, quét frontier)
+# Registry Pattern (Open/Closed Principle) hỗ trợ song song 2 phiên bản ("optimized" và "classic")
 ALGORITHMS = {
     "bfs": {
         "id": "bfs",
@@ -32,6 +34,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": bfs,
     },
     "dfs": {
@@ -42,6 +45,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": dfs,
     },
     "ucs": {
@@ -52,6 +56,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": True,
+        "needs_beam_width": False,
         "solver": ucs,
     },
     "dls": {
@@ -62,6 +67,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": True,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": dls,
     },
     "ids": {
@@ -72,6 +78,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": ids,
     },
     "gbfs": {
@@ -82,6 +89,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": gbfs,
     },
     "astar": {
@@ -92,6 +100,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": True,
+        "needs_beam_width": False,
         "solver": astar,
     },
     "rbfs": {
@@ -102,6 +111,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": True,
+        "needs_beam_width": False,
         "solver": rbfs,
     },
     "hc": {
@@ -112,6 +122,7 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": hill_climbing,
     },
     "sa": {
@@ -122,7 +133,30 @@ ALGORITHMS = {
         "version": "optimized",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": simulated_annealing,
+    },
+    "local_beam": {
+        "id": "local_beam",
+        "base_id": "local_beam",
+        "name": "Local Beam Search",
+        "group": "Local Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "needs_beam_width": True,
+        "solver": local_beam,
+    },
+    "and_or": {
+        "id": "and_or",
+        "base_id": "and_or",
+        "name": "AND-OR Graph Search (Trượt trơn)",
+        "group": "Complex Environment",
+        "version": "optimized",
+        "needs_depth_limit": True,
+        "needs_action_costs": False,
+        "needs_beam_width": False,
+        "solver": and_or,
     },
     "bfs_classic": {
         "id": "bfs_classic",
@@ -132,6 +166,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": bfs_classic,
     },
     "dfs_classic": {
@@ -142,6 +177,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": dfs_classic,
     },
     "ucs_classic": {
@@ -152,6 +188,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": True,
+        "needs_beam_width": False,
         "solver": ucs_classic,
     },
     "dls_classic": {
@@ -162,6 +199,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": True,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": dls_classic,
     },
     "ids_classic": {
@@ -172,6 +210,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": ids_classic,
     },
     "gbfs_classic": {
@@ -182,6 +221,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": gbfs_classic,
     },
     "astar_classic": {
@@ -192,6 +232,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": True,
+        "needs_beam_width": False,
         "solver": astar_classic,
     },
     "rbfs_classic": {
@@ -202,6 +243,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": True,
+        "needs_beam_width": False,
         "solver": rbfs_classic,
     },
     "hc_classic": {
@@ -212,6 +254,7 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": hill_climbing_classic,
     },
     "sa_classic": {
@@ -222,7 +265,30 @@ ALGORITHMS = {
         "version": "classic",
         "needs_depth_limit": False,
         "needs_action_costs": False,
+        "needs_beam_width": False,
         "solver": simulated_annealing_classic,
+    },
+    "local_beam_classic": {
+        "id": "local_beam_classic",
+        "base_id": "local_beam",
+        "name": "Local Beam Search (Nguyên mẫu)",
+        "group": "Local Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "needs_beam_width": True,
+        "solver": local_beam_classic,
+    },
+    "and_or_classic": {
+        "id": "and_or_classic",
+        "base_id": "and_or",
+        "name": "AND-OR Graph Search (Nguyên mẫu)",
+        "group": "Complex Environment",
+        "version": "classic",
+        "needs_depth_limit": True,
+        "needs_action_costs": False,
+        "needs_beam_width": False,
+        "solver": and_or_classic,
     },
 }
 
@@ -239,7 +305,7 @@ if __name__ == "__main__":
             res = spec["solver"](start, DEFAULT_GOAL, action_costs=DEFAULT_ACTION_COSTS)
             cost_str = f"{res.cost:g}" if res.cost is not None else "—"
             print(
-                f"{algo_id:12s} | solved={str(res.solved):5s} "
+                f"{algo_id:18s} | solved={str(res.solved):5s} "
                 f"| steps={res.steps:6d} | cost={cost_str:>6s} "
                 f"| expanded={res.expanded_nodes:6d} | time={res.time_ms:7.2f} ms"
             )

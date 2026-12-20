@@ -29,6 +29,9 @@ const costLeftInput = document.getElementById('costLeft');
 const costRightInput = document.getElementById('costRight');
 const depthField = document.getElementById('depthField');
 const depthLimitInput = document.getElementById('depthLimit');
+const beamField = document.getElementById('beamField');
+const beamWidthInput = document.getElementById('beamWidth');
+const planTreeBox = document.getElementById('planTreeBox');
 const solvablePill = document.getElementById('solvablePill');
 const solvableText = document.getElementById('solvableText');
 
@@ -84,6 +87,13 @@ function getSafeDepthLimit() {
   const raw = Number(depthLimitInput.value);
   const clamped = Math.max(0, Math.min(60, Number.isFinite(raw) ? Math.round(raw) : 25));
   depthLimitInput.value = clamped;
+  return clamped;
+}
+
+function getSafeBeamWidth() {
+  const raw = Number(beamWidthInput.value);
+  const clamped = Math.max(1, Math.min(50, Number.isFinite(raw) ? Math.round(raw) : 5));
+  beamWidthInput.value = clamped;
   return clamped;
 }
 
@@ -159,6 +169,7 @@ function updateAlgoOptions() {
   const current = algorithms.find(a => a.id === algoSelect.value);
   depthField.classList.toggle('hidden', !(current && current.needs_depth_limit));
   costField.classList.toggle('hidden', !(current && current.needs_action_costs));
+  beamField.classList.toggle('hidden', !(current && current.needs_beam_width));
 }
 
 function initBoardDOM() {
@@ -292,6 +303,10 @@ function resetSolution(msg = null) {
   syncStateViews();
   updatePlaybackUI();
   renderTrace();
+  if (planTreeBox) {
+    planTreeBox.textContent = '';
+    planTreeBox.classList.add('hidden');
+  }
   setMetrics('—', '—', '—', '—');
   if (msg) setToast(msg);
 }
@@ -394,6 +409,7 @@ async function runAgent() {
         goal_state: goalState,
         algorithm: algoSelect.value,
         depth_limit: getSafeDepthLimit(),
+        beam_width: getSafeBeamWidth(),
         action_costs: actionCosts
       })
     });
@@ -419,6 +435,15 @@ async function runAgent() {
     isPathTruncated = Boolean(data.path_truncated);
     currentStep = 0;
     renderTrace();
+    if (planTreeBox) {
+      if (data.conditional_plan) {
+        planTreeBox.textContent = `Kế hoạch điều kiện (AND-OR):\n${data.conditional_plan}`;
+        planTreeBox.classList.remove('hidden');
+      } else {
+        planTreeBox.textContent = '';
+        planTreeBox.classList.add('hidden');
+      }
+    }
     updatePlaybackUI();
 
     if (data.solved) {
@@ -469,9 +494,10 @@ async function openBenchmark() {
   }
 
   const depthLim = getSafeDepthLimit();
+  const beamK = getSafeBeamWidth();
   const subEl = document.getElementById('benchmarkSubtitle');
   if (subEl) {
-    subEl.textContent = `Initial: [${initialState.join(' ')}] • Depth: ${depthLim} • Cost: ${actionCosts.UP}/${actionCosts.DOWN}/${actionCosts.LEFT}/${actionCosts.RIGHT}`;
+    subEl.textContent = `Initial: [${initialState.join(' ')}] • Depth: ${depthLim} • k: ${beamK} • Cost: ${actionCosts.UP}/${actionCosts.DOWN}/${actionCosts.LEFT}/${actionCosts.RIGHT}`;
   }
 
   benchmarkBody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Đang chạy so sánh...</td></tr>`;
@@ -486,6 +512,7 @@ async function openBenchmark() {
         goal_state: goalState,
         version: reqVersion,
         depth_limit: depthLim,
+        beam_width: beamK,
         action_costs: actionCosts
       })
     });

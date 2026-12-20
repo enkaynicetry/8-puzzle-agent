@@ -46,6 +46,7 @@ class SolveResult:
     total_steps: int | None = None
     total_cost: float | None = None
     path_truncated: bool = False
+    conditional_plan: str | None = None
 
     @property
     def steps(self) -> int:
