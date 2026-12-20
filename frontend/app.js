@@ -429,6 +429,8 @@ async function runAgent() {
       if (solutionStates.length > 1) startPlayback();
     } else {
       setToast(`⚠ ${data.message}`, 'err');
+      // Với Local Search (Hill Climbing / SA) dù bị kẹt chưa tới đích vẫn diễn hoạt quãng đường đã đi
+      if (solutionStates.length > 1) startPlayback();
     }
   } catch (err) {
     setToast(`Lỗi: ${err.message}`, 'err');

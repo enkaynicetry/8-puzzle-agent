@@ -4,16 +4,20 @@ from .classic.bfs_classic import bfs_classic
 from .classic.dfs_classic import dfs_classic
 from .classic.dls_classic import dls_classic
 from .classic.gbfs_classic import gbfs_classic
+from .classic.hill_climbing_classic import hill_climbing_classic
 from .classic.ids_classic import ids_classic
 from .classic.rbfs_classic import rbfs_classic
+from .classic.sa_classic import simulated_annealing_classic
 from .classic.ucs_classic import ucs_classic
 from .optimized.astar import astar
 from .optimized.bfs import bfs
 from .optimized.dfs import dfs
 from .optimized.dls import dls
 from .optimized.gbfs import gbfs
+from .optimized.hill_climbing import hill_climbing
 from .optimized.ids import ids
 from .optimized.rbfs import rbfs
+from .optimized.sa import simulated_annealing
 from .optimized.ucs import ucs
 
 # Registry Pattern (Open/Closed Principle) hỗ trợ song song 2 phiên bản:
@@ -100,6 +104,26 @@ ALGORITHMS = {
         "needs_action_costs": True,
         "solver": rbfs,
     },
+    "hc": {
+        "id": "hc",
+        "base_id": "hc",
+        "name": "Hill Climbing (Steepest-Ascent + Escape)",
+        "group": "Local Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": hill_climbing,
+    },
+    "sa": {
+        "id": "sa",
+        "base_id": "sa",
+        "name": "SA — Simulated Annealing",
+        "group": "Local Search",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": simulated_annealing,
+    },
     "bfs_classic": {
         "id": "bfs_classic",
         "base_id": "bfs",
@@ -179,6 +203,26 @@ ALGORITHMS = {
         "needs_depth_limit": False,
         "needs_action_costs": True,
         "solver": rbfs_classic,
+    },
+    "hc_classic": {
+        "id": "hc_classic",
+        "base_id": "hc",
+        "name": "Hill Climbing (Nguyên mẫu)",
+        "group": "Local Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": hill_climbing_classic,
+    },
+    "sa_classic": {
+        "id": "sa_classic",
+        "base_id": "sa",
+        "name": "SA — Simulated Annealing (Nguyên mẫu)",
+        "group": "Local Search",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "solver": simulated_annealing_classic,
     },
 }
 
