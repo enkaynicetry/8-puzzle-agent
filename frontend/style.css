@@ -200,6 +200,11 @@ html, body {
 }
 .link-btn:hover { opacity: 1; text-decoration: underline; }
 
+.preset-inline-btns { display: inline-flex; align-items: center; gap: 8px; }
+.belief-input-row { display: grid; grid-template-columns: 1fr auto; gap: 7px; align-items: center; }
+.belief-input-row input { font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 8px 10px; }
+.btn-compact { padding: 8px 12px; font-size: 12px; border-radius: 11px; }
+
 .cost-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .cost-item {
   display: flex !important; align-items: center; justify-content: space-between; gap: 6px;
@@ -467,6 +472,245 @@ select:focus, input:focus { border-color: var(--lavender); box-shadow: 0 0 0 3px
     0 7px 0 rgba(17, 94, 89, 0.82),
     0 14px 28px rgba(52, 211, 153, 0.26),
     inset 0 2px 3px rgba(255, 255, 255, 0.52);
+}
+
+/* Kiểu B: sân khấu đa bàn cờ 3D cho Belief-State Search (Action -> Merge 2 pha) */
+.belief-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.belief-banner {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e9d5ff;
+  background: rgba(139, 92, 246, 0.18);
+  border: 1px solid rgba(196, 181, 253, 0.35);
+  box-shadow: 0 8px 24px rgba(10, 5, 30, 0.38);
+  text-align: center;
+  transition: all 0.25s ease;
+}
+
+.belief-banner.phase-action {
+  color: #cffafe;
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(103, 232, 249, 0.5);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.26);
+}
+
+.belief-banner.phase-merge {
+  color: #fbcfe8;
+  background: rgba(236, 72, 153, 0.2);
+  border-color: rgba(244, 114, 182, 0.56);
+  box-shadow: 0 0 26px rgba(244, 114, 182, 0.32);
+}
+
+.belief-banner.converged {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(110, 231, 183, 0.52);
+  box-shadow: 0 0 24px rgba(52, 211, 153, 0.32);
+}
+
+.belief-boards-grid {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 13px;
+  perspective: 1000px;
+}
+
+.belief-card {
+  position: relative;
+  width: 162px;
+  padding: 11px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(167, 139, 250, 0.07) 55%, rgba(56, 189, 248, 0.08));
+  backdrop-filter: blur(22px);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 8px 0 rgba(27, 18, 66, 0.82),
+    0 18px 32px rgba(6, 3, 22, 0.56),
+    inset 0 1px 1px rgba(255, 255, 255, 0.34);
+  transform: rotateX(7deg);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.36s ease,
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+.belief-boards-grid[data-count="1"] .belief-card { width: 238px; padding: 14px; border-radius: 24px; }
+.belief-boards-grid[data-count="2"] .belief-card { width: 194px; padding: 12px; }
+.belief-boards-grid[data-count="3"] .belief-card { width: 158px; padding: 10px; }
+.belief-boards-grid[data-count="4"] .belief-card { width: 184px; padding: 11px; }
+.belief-boards-grid[data-count="5"] .belief-card,
+.belief-boards-grid[data-count="6"] .belief-card { width: 154px; padding: 10px; }
+
+.belief-card.is-goal {
+  border-color: rgba(110, 231, 183, 0.68);
+  box-shadow:
+    0 8px 0 rgba(17, 94, 89, 0.8),
+    0 0 36px rgba(52, 211, 153, 0.34),
+    inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+
+.belief-card.card-bump {
+  border-color: rgba(252, 211, 77, 0.62);
+  box-shadow:
+    0 8px 0 rgba(92, 58, 12, 0.72),
+    0 0 24px rgba(252, 211, 77, 0.26),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  animation: beliefBump 0.34s ease;
+}
+
+.belief-card.card-dup {
+  border-color: rgba(244, 114, 182, 0.85);
+  box-shadow:
+    0 8px 0 rgba(112, 26, 75, 0.8),
+    0 0 30px rgba(244, 114, 182, 0.45),
+    inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+
+.belief-card.card-merging-out {
+  z-index: 6;
+  pointer-events: none;
+}
+
+.belief-card.card-merged {
+  border-color: rgba(103, 232, 249, 0.82);
+  box-shadow:
+    0 8px 0 rgba(14, 86, 108, 0.82),
+    0 0 38px rgba(103, 232, 249, 0.45),
+    inset 0 1px 2px rgba(255, 255, 255, 0.52);
+  animation: beliefMergePulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes beliefBump {
+  0%, 100% { transform: rotateX(7deg) translateX(0); }
+  25%      { transform: rotateX(7deg) translateX(4px); }
+  55%      { transform: rotateX(7deg) translateX(-4px); }
+  80%      { transform: rotateX(7deg) translateX(2px); }
+}
+
+@keyframes beliefMergePulse {
+  0%   { transform: rotateX(7deg) scale(1); }
+  45%  { transform: rotateX(7deg) scale(1.06); }
+  100% { transform: rotateX(7deg) scale(1); }
+}
+
+.belief-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.belief-card.is-goal .belief-card-head { color: var(--mint); }
+
+.belief-status {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-soft);
+}
+
+.belief-status.tag-slide { color: #a5f3fc; background: rgba(56, 189, 248, 0.18); }
+.belief-status.tag-bump  { color: #fde68a; background: rgba(245, 158, 11, 0.22); }
+.belief-status.tag-dup   { color: #fbcfe8; background: rgba(236, 72, 153, 0.28); }
+.belief-status.tag-keep  { color: #a7f3d0; background: rgba(16, 185, 129, 0.26); }
+
+/* Lưới mini dùng translate3d GPU như bàn cờ chính để từng ô số trượt mượt trước khi gộp */
+.belief-3d-grid {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.belief-slot {
+  position: absolute;
+  width: calc((100% - 10px) / 3);
+  height: calc((100% - 10px) / 3);
+  border-radius: 10px;
+  background: rgba(12, 8, 32, 0.42);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.belief-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc((100% - 10px) / 3);
+  height: calc((100% - 10px) / 3);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(155deg, rgba(196, 181, 253, 0.34), rgba(124, 58, 237, 0.36) 55%, rgba(219, 39, 119, 0.26));
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 3px 0 rgba(55, 30, 118, 0.82),
+    inset 0 1px 2px rgba(255, 255, 255, 0.4);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.belief-boards-grid[data-count="1"] .belief-tile,
+.belief-boards-grid[data-count="1"] .belief-slot { border-radius: 14px; }
+.belief-boards-grid[data-count="1"] .belief-tile { font-size: 24px; }
+.belief-boards-grid[data-count="2"] .belief-tile { font-size: 19px; }
+
+.belief-tile.correct {
+  color: #ecfeff;
+  background: linear-gradient(155deg, rgba(103, 232, 249, 0.36), rgba(52, 211, 153, 0.34) 55%, rgba(129, 140, 248, 0.32));
+  border-color: rgba(167, 243, 208, 0.58);
+  box-shadow:
+    0 3px 0 rgba(17, 94, 89, 0.8),
+    inset 0 1px 2px rgba(255, 255, 255, 0.48);
+}
+
+.belief-tile.just-moved {
+  border-color: rgba(103, 232, 249, 0.92);
+  box-shadow:
+    0 3px 0 rgba(14, 116, 144, 0.85),
+    0 0 14px rgba(103, 232, 249, 0.48),
+    inset 0 1px 2px rgba(255, 255, 255, 0.65);
+}
+
+.belief-overflow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--aurora);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(103, 232, 249, 0.12);
+  border: 1px solid rgba(103, 232, 249, 0.26);
 }
 
 .playback-capsule {

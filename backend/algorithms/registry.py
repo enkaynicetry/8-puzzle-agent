@@ -1,6 +1,8 @@
 from ..puzzle import DEFAULT_ACTION_COSTS, DEFAULT_GOAL, DEFAULT_INITIAL
 from .classic.and_or_classic import and_or_classic
 from .classic.astar_classic import astar_classic
+from .classic.belief_bfs_classic import belief_bfs_classic
+from .classic.belief_dfs_classic import belief_dfs_classic
 from .classic.bfs_classic import bfs_classic
 from .classic.dfs_classic import dfs_classic
 from .classic.dls_classic import dls_classic
@@ -13,6 +15,8 @@ from .classic.sa_classic import simulated_annealing_classic
 from .classic.ucs_classic import ucs_classic
 from .optimized.and_or import and_or
 from .optimized.astar import astar
+from .optimized.belief_bfs import belief_bfs
+from .optimized.belief_dfs import belief_dfs
 from .optimized.bfs import bfs
 from .optimized.dfs import dfs
 from .optimized.dls import dls
@@ -156,7 +160,32 @@ ALGORITHMS = {
         "needs_depth_limit": True,
         "needs_action_costs": False,
         "needs_beam_width": False,
+        "needs_belief_percept": False,
         "solver": and_or,
+    },
+    "belief_bfs": {
+        "id": "belief_bfs",
+        "base_id": "belief_bfs",
+        "name": "Belief-State BFS (Quan sát bán phần)",
+        "group": "Complex Environment",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "needs_beam_width": False,
+        "needs_belief_percept": True,
+        "solver": belief_bfs,
+    },
+    "belief_dfs": {
+        "id": "belief_dfs",
+        "base_id": "belief_dfs",
+        "name": "Belief-State DFS (Quan sát bán phần)",
+        "group": "Complex Environment",
+        "version": "optimized",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "needs_beam_width": False,
+        "needs_belief_percept": True,
+        "solver": belief_dfs,
     },
     "bfs_classic": {
         "id": "bfs_classic",
@@ -288,7 +317,32 @@ ALGORITHMS = {
         "needs_depth_limit": True,
         "needs_action_costs": False,
         "needs_beam_width": False,
+        "needs_belief_percept": False,
         "solver": and_or_classic,
+    },
+    "belief_bfs_classic": {
+        "id": "belief_bfs_classic",
+        "base_id": "belief_bfs",
+        "name": "Belief-State BFS (Nguyên mẫu)",
+        "group": "Complex Environment",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "needs_beam_width": False,
+        "needs_belief_percept": True,
+        "solver": belief_bfs_classic,
+    },
+    "belief_dfs_classic": {
+        "id": "belief_dfs_classic",
+        "base_id": "belief_dfs",
+        "name": "Belief-State DFS (Nguyên mẫu)",
+        "group": "Complex Environment",
+        "version": "classic",
+        "needs_depth_limit": False,
+        "needs_action_costs": False,
+        "needs_beam_width": False,
+        "needs_belief_percept": True,
+        "solver": belief_dfs_classic,
     },
 }
 

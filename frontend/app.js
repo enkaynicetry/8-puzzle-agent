@@ -1,6 +1,8 @@
 const DEFAULT_INITIAL = [2, 3, 6, 1, 5, 8, 4, 7, 0];
 const DEFAULT_GOAL = [1, 2, 3, 4, 5, 6, 7, 8, 0];
 const DEFAULT_COSTS = { UP: 1, DOWN: 1, LEFT: 2, RIGHT: 2 };
+const DEFAULT_PARTIAL_PERCEPT = [1, 2, 3, 4, 5, 6, '?', '?', '?'];
+const MAX_BELIEF_CARDS = 6;
 
 let algorithms = [];
 let currentVersion = 'optimized';
@@ -13,10 +15,16 @@ let swapSelection = null;
 
 let solutionStates = [];
 let solutionMoves = [];
+let solutionBeliefStates = [];
+let previewBeliefBoards = [];
 let totalSolutionSteps = 0;
 let isPathTruncated = false;
 let currentStep = 0;
 let playTimer = null;
+let isPlaying = false;
+let beliefAnimToken = 0;
+let beliefTimers = [];
+let beliefCardEls = [];
 
 // Giữ tham chiếu 8 thẻ DOM .tile để tái sử dụng xuyên suốt vòng đời trang (tránh hủy/tạo lại DOM gây giật animation)
 const tileEls = {};
@@ -31,6 +39,13 @@ const depthField = document.getElementById('depthField');
 const depthLimitInput = document.getElementById('depthLimit');
 const beamField = document.getElementById('beamField');
 const beamWidthInput = document.getElementById('beamWidth');
+const beliefField = document.getElementById('beliefField');
+const beliefInput = document.getElementById('beliefInput');
+const boardScene = document.getElementById('boardScene');
+const beliefStage = document.getElementById('beliefStage');
+const beliefBanner = document.getElementById('beliefBanner');
+const beliefBoardsGrid = document.getElementById('beliefBoardsGrid');
+const beliefOverflow = document.getElementById('beliefOverflow');
 const planTreeBox = document.getElementById('planTreeBox');
 const solvablePill = document.getElementById('solvablePill');
 const solvableText = document.getElementById('solvableText');
@@ -95,6 +110,39 @@ function getSafeBeamWidth() {
   const clamped = Math.max(1, Math.min(50, Number.isFinite(raw) ? Math.round(raw) : 5));
   beamWidthInput.value = clamped;
   return clamped;
+}
+
+function isBeliefMode() {
+  const current = algorithms.find(a => a.id === algoSelect.value);
+  return Boolean(current && current.needs_belief_percept);
+}
+
+function parsePartialPerceptInput() {
+  const tokens = beliefInput.value.trim().split(/[\s,]+/).filter(Boolean);
+  if (tokens.length !== 9) {
+    throw new Error('Quan sát ban đầu phải có đúng 9 ô (số 0-8 hoặc dấu ?).');
+  }
+  const parsed = [];
+  const seen = new Set();
+  let hiddenCount = 0;
+  for (const tok of tokens) {
+    if (tok === '?') {
+      hiddenCount++;
+      parsed.push('?');
+    } else {
+      const n = Number(tok);
+      if (!Number.isInteger(n) || n < 0 || n > 8) {
+        throw new Error(`Giá trị không hợp lệ: "${tok}". Chỉ chấp nhận 0-8 hoặc "?".`);
+      }
+      if (seen.has(n)) throw new Error(`Số ${n} bị lặp lại trong quan sát ban đầu.`);
+      seen.add(n);
+      parsed.push(n);
+    }
+  }
+  if (hiddenCount > 4) {
+    throw new Error('Tối đa 4 ô bị che (?) để tránh bùng nổ tổ hợp trên trình duyệt.');
+  }
+  return parsed;
 }
 
 function getActionCosts() {
@@ -167,9 +215,345 @@ function renderAlgorithmOptions(preferredBaseId = null) {
 
 function updateAlgoOptions() {
   const current = algorithms.find(a => a.id === algoSelect.value);
+  const belief = Boolean(current && current.needs_belief_percept);
   depthField.classList.toggle('hidden', !(current && current.needs_depth_limit));
   costField.classList.toggle('hidden', !(current && current.needs_action_costs));
   beamField.classList.toggle('hidden', !(current && current.needs_beam_width));
+  beliefField.classList.toggle('hidden', !belief);
+  boardScene.classList.toggle('hidden', belief);
+  beliefStage.classList.toggle('hidden', !belief);
+
+  stopPlayback();
+  if (belief) {
+    solutionStates = [];
+    solutionMoves = [];
+    solutionBeliefStates = [];
+    currentStep = 0;
+    updatePlaybackUI();
+    renderTrace();
+    fetchBeliefPreview();
+  } else {
+    solutionBeliefStates = [];
+    syncStateViews();
+    renderBoard(initialState);
+  }
+}
+
+function scheduleBeliefTimer(fn, delay, token) {
+  const id = setTimeout(() => {
+    beliefTimers = beliefTimers.filter(t => t !== id);
+    if (token !== beliefAnimToken) return;
+    fn();
+  }, delay);
+  beliefTimers.push(id);
+}
+
+function cancelBeliefAnimation() {
+  beliefAnimToken++;
+  for (const id of beliefTimers) clearTimeout(id);
+  beliefTimers = [];
+  beliefBoardsGrid.dataset.animating = '0';
+}
+
+function applyPhysicalMove(board, action) {
+  const z = board.indexOf(0);
+  const r = Math.floor(z / 3), c = z % 3;
+  let nr = r, nc = c;
+  if (action === 'UP') nr--;
+  else if (action === 'DOWN') nr++;
+  else if (action === 'LEFT') nc--;
+  else if (action === 'RIGHT') nc++;
+  if (nr < 0 || nr > 2 || nc < 0 || nc > 2) {
+    return { board: board.slice(), moved: false, movedTile: null };
+  }
+  const next = board.slice();
+  const targetIdx = nr * 3 + nc;
+  const movedTile = next[targetIdx];
+  next[z] = movedTile;
+  next[targetIdx] = 0;
+  return { board: next, moved: true, movedTile };
+}
+
+function setBeliefBanner(text, mode = '') {
+  beliefBanner.textContent = text;
+  beliefBanner.className = `belief-banner${mode ? ` ${mode}` : ''}`;
+}
+
+function updateBeliefCardTiles(card, board, movedTile = null) {
+  const isGoal = board.every((v, i) => v === goalState[i]);
+  card.classList.toggle('is-goal', isGoal);
+  for (let idx = 0; idx < 9; idx++) {
+    const v = board[idx];
+    if (v === 0) continue;
+    const r = Math.floor(idx / 3), c = idx % 3;
+    const tile = card._tileMap[v];
+    tile.style.transform = `translate3d(calc(${c} * (100% + 5px)), calc(${r} * (100% + 5px)), 0)`;
+    tile.classList.toggle('correct', goalState[idx] === v);
+    tile.classList.toggle('just-moved', movedTile === v);
+  }
+  return isGoal;
+}
+
+function createBeliefCardElement(board, idx) {
+  const card = document.createElement('div');
+  card.className = 'belief-card';
+
+  const head = document.createElement('div');
+  head.className = 'belief-card-head';
+  const labelEl = document.createElement('span');
+  const statusEl = document.createElement('span');
+  statusEl.className = 'belief-status';
+  head.append(labelEl, statusEl);
+  card.appendChild(head);
+
+  const grid = document.createElement('div');
+  grid.className = 'belief-3d-grid';
+
+  for (let i = 0; i < 9; i++) {
+    const r = Math.floor(i / 3), c = i % 3;
+    const slot = document.createElement('div');
+    slot.className = 'belief-slot';
+    slot.style.left = `calc(${c} * ((100% - 10px) / 3 + 5px))`;
+    slot.style.top = `calc(${r} * ((100% - 10px) / 3 + 5px))`;
+    grid.appendChild(slot);
+  }
+
+  const tileMap = {};
+  for (let v = 1; v <= 8; v++) {
+    const tile = document.createElement('div');
+    tile.className = 'belief-tile';
+    tile.textContent = v;
+    grid.appendChild(tile);
+    tileMap[v] = tile;
+  }
+  card.appendChild(grid);
+
+  card._tileMap = tileMap;
+  card._labelEl = labelEl;
+  card._statusEl = statusEl;
+
+  const isGoal = updateBeliefCardTiles(card, board);
+  labelEl.textContent = isGoal ? '★ Đích' : `Bản đồ #${idx + 1}`;
+  statusEl.textContent = isGoal
+    ? '100%'
+    : `${board.filter((v, i) => v !== 0 && goalState[i] === v).length}/8`;
+  return card;
+}
+
+function renderBeliefStage(boards, stepIdx = 0, options = {}) {
+  const { mergedKeys = null } = options;
+  const list = Array.isArray(boards) ? boards : [];
+  const visible = list.slice(0, MAX_BELIEF_CARDS);
+  const converged = list.length === 1 && list[0].every((v, i) => v === goalState[i]);
+  const arrow = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
+
+  let bannerText;
+  if (converged) {
+    bannerText = stepIdx > 0
+      ? `✦ Bước ${stepIdx} • Hội tụ tại Đích (1 bản đồ)`
+      : '✦ Đã ở Đích (1 bản đồ)';
+  } else if (stepIdx > 0 && solutionMoves[stepIdx - 1]) {
+    const mv = solutionMoves[stepIdx - 1].move;
+    bannerText = `Bước ${stepIdx} (${arrow[mv]} ${mv}) • Còn ${list.length} bản đồ khả dĩ`;
+  } else {
+    bannerText = `✦ Belief State • ${list.length} bản đồ khả dĩ`;
+  }
+  setBeliefBanner(bannerText, converged ? 'converged' : '');
+
+  beliefBoardsGrid.dataset.count = String(Math.min(visible.length, MAX_BELIEF_CARDS));
+  beliefBoardsGrid.dataset.renderedStep = String(stepIdx);
+  beliefBoardsGrid.dataset.animating = '0';
+  beliefBoardsGrid.innerHTML = '';
+  beliefCardEls = [];
+
+  if (!visible.length) {
+    beliefBoardsGrid.innerHTML = `<div class="tiny-note">Không có trạng thái khả dĩ hợp lệ.</div>`;
+    beliefOverflow.classList.add('hidden');
+    return;
+  }
+
+  visible.forEach((board, idx) => {
+    const card = createBeliefCardElement(board, idx);
+    if (mergedKeys && mergedKeys.has(board.join(','))) {
+      card.classList.add('card-merged');
+      card._statusEl.textContent = '✦ đã gộp';
+      card._statusEl.className = 'belief-status tag-keep';
+    }
+    beliefBoardsGrid.appendChild(card);
+    beliefCardEls.push(card);
+  });
+
+  const extra = list.length - visible.length;
+  if (extra > 0) {
+    beliefOverflow.textContent = `+${extra} bản đồ khả dĩ khác trong Belief State`;
+    beliefOverflow.classList.remove('hidden');
+  } else {
+    beliefOverflow.classList.add('hidden');
+  }
+}
+
+function animateBeliefStep(prevBoards, nextBoards, action, stepIdx, onComplete = null) {
+  cancelBeliefAnimation();
+  const token = beliefAnimToken;
+  const arrow = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
+  const scale = Number(speedSelect.value) / 320;
+  const dupRevealMs = Math.max(120, Math.round(280 * Math.min(1.2, scale)));
+  const phase1HoldMs = Math.max(260, Math.round(920 * scale));
+  const mergeGlideMs = Math.max(170, Math.round(480 * scale));
+  const settlePauseMs = Math.max(100, Math.round(300 * scale));
+
+  // Đảm bảo sân khấu đang hiển thị đúng tập bản đồ của bước trước (prevStep) để trượt trực tiếp trên từng thẻ
+  const expectedVisible = Math.min(prevBoards.length, MAX_BELIEF_CARDS);
+  if (
+    beliefCardEls.length !== expectedVisible ||
+    beliefBoardsGrid.dataset.renderedStep !== String(stepIdx - 1)
+  ) {
+    renderBeliefStage(prevBoards, stepIdx - 1);
+    void beliefBoardsGrid.offsetWidth;
+  }
+  beliefBoardsGrid.dataset.animating = '1';
+
+  const visiblePrev = prevBoards.slice(0, MAX_BELIEF_CARDS);
+  const movedVisible = visiblePrev.map(b => applyPhysicalMove(b, action));
+
+  // Gom nhóm các bản đồ giống nhau sau khi thực hiện hành động (pha 1) để biết thẻ nào gộp vào thẻ nào (pha 2)
+  const firstByKey = new Map();
+  const groupSizes = new Map();
+  const dupTargets = new Map();
+  const mergedKeys = new Set();
+
+  movedVisible.forEach((item, idx) => {
+    const key = item.board.join(',');
+    groupSizes.set(key, (groupSizes.get(key) || 0) + 1);
+    if (!firstByKey.has(key)) {
+      firstByKey.set(key, idx);
+    } else {
+      dupTargets.set(idx, firstByKey.get(key));
+      mergedKeys.add(key);
+    }
+  });
+
+  const totalReduced = Math.max(0, prevBoards.length - nextBoards.length);
+  const hasVisibleMerges = dupTargets.size > 0;
+
+  // PHA 1: Thực hiện hành động trên từng bản đồ nhỏ trước
+  setBeliefBanner(
+    totalReduced > 0
+      ? `Bước ${stepIdx} (${arrow[action]} ${action}) • Pha 1: Trượt từng bản đồ → phát hiện ${totalReduced} trùng`
+      : `Bước ${stepIdx} (${arrow[action]} ${action}) • Trượt đồng loạt trên ${prevBoards.length} bản đồ`,
+    'phase-action'
+  );
+
+  requestAnimationFrame(() => {
+    if (token !== beliefAnimToken) return;
+    movedVisible.forEach((item, idx) => {
+      const card = beliefCardEls[idx];
+      if (!card) return;
+      card.classList.remove('card-merged', 'card-dup', 'card-bump');
+      updateBeliefCardTiles(card, item.board, item.movedTile);
+      if (item.moved) {
+        card._statusEl.textContent = `${arrow[action]} trượt`;
+        card._statusEl.className = 'belief-status tag-slide';
+      } else {
+        card.classList.add('card-bump');
+        card._statusEl.textContent = '⛔ tường';
+        card._statusEl.className = 'belief-status tag-bump';
+      }
+    });
+  });
+
+  // Sau khi các ô trượt xong, đánh dấu rõ những bản đồ nào vừa trở nên giống hệt nhau
+  if (hasVisibleMerges) {
+    scheduleBeliefTimer(() => {
+      movedVisible.forEach((item, idx) => {
+        const card = beliefCardEls[idx];
+        if (!card) return;
+        const key = item.board.join(',');
+        if (!mergedKeys.has(key)) return;
+        card.classList.remove('card-bump');
+        card.classList.add('card-dup');
+        if (dupTargets.has(idx)) {
+          const targetIdx = dupTargets.get(idx);
+          card._statusEl.textContent = `≡ trùng #${targetIdx + 1}`;
+          card._statusEl.className = 'belief-status tag-dup';
+        } else {
+          card._statusEl.textContent = `✦ giữ (×${groupSizes.get(key)})`;
+          card._statusEl.className = 'belief-status tag-keep';
+        }
+      });
+    }, dupRevealMs, token);
+  }
+
+  // PHA 2: Nếu có bản đồ trùng thì trượt gộp vào bản đồ đại diện rồi thu gọn lưới
+  scheduleBeliefTimer(() => {
+    if (!hasVisibleMerges && totalReduced === 0) {
+      renderBeliefStage(nextBoards, stepIdx);
+      if (onComplete) scheduleBeliefTimer(onComplete, settlePauseMs, token);
+      return;
+    }
+
+    setBeliefBanner(
+      `Bước ${stepIdx} (${arrow[action]} ${action}) • Pha 2: Gộp bản đồ trùng (${prevBoards.length} → ${nextBoards.length})`,
+      'phase-merge'
+    );
+
+    if (hasVisibleMerges) {
+      const rects = beliefCardEls.map(c => c.getBoundingClientRect());
+      dupTargets.forEach((targetIdx, dupIdx) => {
+        const dupCard = beliefCardEls[dupIdx];
+        const targetCard = beliefCardEls[targetIdx];
+        if (!dupCard || !targetCard) return;
+        const rDup = rects[dupIdx];
+        const rTarget = rects[targetIdx];
+        const dx = (rTarget.left + rTarget.width / 2) - (rDup.left + rDup.width / 2);
+        const dy = (rTarget.top + rTarget.height / 2) - (rDup.top + rDup.height / 2);
+        dupCard.classList.add('card-merging-out');
+        dupCard.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.72)`;
+        dupCard.style.opacity = '0';
+        targetCard.classList.remove('card-dup');
+        targetCard.classList.add('card-merged');
+      });
+    }
+
+    scheduleBeliefTimer(() => {
+      renderBeliefStage(nextBoards, stepIdx, { mergedKeys });
+      if (onComplete) scheduleBeliefTimer(onComplete, settlePauseMs, token);
+    }, hasVisibleMerges ? mergeGlideMs : Math.round(mergeGlideMs * 0.5), token);
+  }, hasVisibleMerges || totalReduced > 0 ? phase1HoldMs : Math.round(phase1HoldMs * 0.6), token);
+}
+
+async function fetchBeliefPreview() {
+  let percept;
+  try {
+    percept = parsePartialPerceptInput();
+  } catch (err) {
+    previewBeliefBoards = [];
+    renderBeliefStage([], 0);
+    setToast(`⚠ ${err.message}`, 'err');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/belief-preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ partial_percept: percept, goal_state: goalState })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(extractApiError(data, 'Không thể tạo Belief State'));
+
+    previewBeliefBoards = data.boards || [];
+    renderBeliefStage(previewBeliefBoards, 0);
+    if (isBeliefMode()) {
+      const ok = previewBeliefBoards.length > 0;
+      solvablePill.className = `pill ${ok ? 'pill-ok' : 'pill-bad'}`;
+      solvableText.textContent = ok
+        ? `Belief: ${previewBeliefBoards.length} khả năng`
+        : 'Belief rỗng (vô nghiệm)';
+    }
+  } catch (err) {
+    setToast(`⚠ ${err.message}`, 'err');
+  }
 }
 
 function initBoardDOM() {
@@ -296,6 +680,7 @@ function resetSolution(msg = null) {
   stopPlayback();
   solutionStates = [];
   solutionMoves = [];
+  solutionBeliefStates = [];
   totalSolutionSteps = 0;
   isPathTruncated = false;
   currentStep = 0;
@@ -308,6 +693,7 @@ function resetSolution(msg = null) {
     planTreeBox.classList.add('hidden');
   }
   setMetrics('—', '—', '—', '—');
+  if (isBeliefMode()) fetchBeliefPreview();
   if (msg) setToast(msg);
 }
 
@@ -321,30 +707,74 @@ function updatePlaybackUI() {
   btnPrev.disabled = !hasSol || currentStep === 0;
   btnNext.disabled = !hasSol || currentStep === maxStep;
   btnPlayPause.disabled = !hasSol;
-  btnPlayPause.textContent = playTimer ? '⏸' : '▶';
+  btnPlayPause.textContent = isPlaying ? '⏸' : '▶';
 }
 
-function goToStep(step) {
+function goToStep(step, options = {}) {
+  const { animate = false, onComplete = null } = options;
   if (!solutionStates.length) return;
+  const prevStep = currentStep;
   currentStep = Math.max(0, Math.min(step, solutionStates.length - 1));
-  renderBoard(solutionStates[currentStep]);
   updatePlaybackUI();
   highlightTrace();
+
+  if (solutionBeliefStates.length > 0) {
+    if (animate && currentStep === prevStep + 1 && solutionMoves[currentStep - 1]) {
+      animateBeliefStep(
+        solutionBeliefStates[prevStep],
+        solutionBeliefStates[currentStep],
+        solutionMoves[currentStep - 1].move,
+        currentStep,
+        onComplete
+      );
+    } else {
+      cancelBeliefAnimation();
+      renderBeliefStage(solutionBeliefStates[currentStep], currentStep);
+      if (onComplete) onComplete();
+    }
+  } else {
+    renderBoard(solutionStates[currentStep]);
+    if (onComplete) onComplete();
+  }
 }
 
 function startPlayback() {
   if (solutionStates.length <= 1) return;
-  if (currentStep >= solutionStates.length - 1) goToStep(0);
-  // Luôn dọn timer cũ trước khi tạo timer mới để tránh hiện tượng chạy chồng 2 vòng setInterval song song
+  if (currentStep >= solutionStates.length - 1) goToStep(0, { animate: false });
+  // Luôn dọn timer/animation cũ trước khi phát mới để tránh chạy chồng 2 chuỗi diễn hoạt song song
   stopPlayback();
+  isPlaying = true;
+  updatePlaybackUI();
+
+  if (solutionBeliefStates.length > 0) {
+    const advanceBeliefPlayback = () => {
+      if (!isPlaying) return;
+      if (currentStep >= solutionStates.length - 1) {
+        stopPlayback();
+        return;
+      }
+      goToStep(currentStep + 1, {
+        animate: true,
+        onComplete: () => {
+          if (isPlaying) advanceBeliefPlayback();
+        }
+      });
+    };
+    const scale = Number(speedSelect.value) / 320;
+    const initDelay = currentStep === 0 ? Math.max(180, Math.round(450 * scale)) : 0;
+    scheduleBeliefTimer(advanceBeliefPlayback, initDelay, beliefAnimToken);
+    return;
+  }
+
   playTimer = setInterval(() => {
     if (currentStep < solutionStates.length - 1) goToStep(currentStep + 1);
     else stopPlayback();
   }, Number(speedSelect.value));
-  updatePlaybackUI();
 }
 
 function stopPlayback() {
+  isPlaying = false;
+  cancelBeliefAnimation();
   if (playTimer) {
     clearInterval(playTimer);
     playTimer = null;
@@ -363,15 +793,17 @@ function renderTrace() {
   const arrow = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
   traceList.innerHTML = solutionMoves
     .map((m, i) => {
+      const tileTag = m.tile != null ? ` (${m.tile})` : '';
       const costTag = m.cost != null ? ` +${m.cost}` : '';
-      return `<button class="move-chip" data-step="${i + 1}">#${i + 1} ${arrow[m.move]} (${m.tile})${costTag}</button>`;
+      return `<button class="move-chip" data-step="${i + 1}">#${i + 1} ${arrow[m.move]}${tileTag}${costTag}</button>`;
     })
     .join('');
 
   traceList.querySelectorAll('.move-chip').forEach(btn => {
     btn.addEventListener('click', () => {
       stopPlayback();
-      goToStep(Number(btn.dataset.step));
+      const target = Number(btn.dataset.step);
+      goToStep(target, { animate: target === currentStep + 1 });
     });
   });
   highlightTrace();
@@ -387,11 +819,14 @@ function highlightTrace() {
 
 async function runAgent() {
   stopPlayback();
-  renderBoard(initialState);
+  const belief = isBeliefMode();
+  if (!belief) renderBoard(initialState);
 
   let actionCosts;
+  let partialPercept = DEFAULT_PARTIAL_PERCEPT;
   try {
     actionCosts = getActionCosts();
+    if (belief) partialPercept = parsePartialPerceptInput();
   } catch (err) {
     setToast(`⚠ ${err.message}`, 'err');
     return;
@@ -410,7 +845,8 @@ async function runAgent() {
         algorithm: algoSelect.value,
         depth_limit: getSafeDepthLimit(),
         beam_width: getSafeBeamWidth(),
-        action_costs: actionCosts
+        action_costs: actionCosts,
+        partial_percept: partialPercept
       })
     });
     const data = await res.json();
@@ -431,9 +867,14 @@ async function runAgent() {
 
     solutionStates = data.states || [];
     solutionMoves = data.moves || [];
+    solutionBeliefStates = data.belief_states || [];
     totalSolutionSteps = data.steps || 0;
     isPathTruncated = Boolean(data.path_truncated);
     currentStep = 0;
+    if (solutionBeliefStates.length > 0) {
+      previewBeliefBoards = solutionBeliefStates[0];
+      renderBeliefStage(solutionBeliefStates[0], 0);
+    }
     renderTrace();
     if (planTreeBox) {
       if (data.conditional_plan) {
@@ -495,9 +936,14 @@ async function openBenchmark() {
 
   const depthLim = getSafeDepthLimit();
   const beamK = getSafeBeamWidth();
+  let partialPercept = DEFAULT_PARTIAL_PERCEPT;
+  try {
+    partialPercept = parsePartialPerceptInput();
+  } catch (_) {}
+
   const subEl = document.getElementById('benchmarkSubtitle');
   if (subEl) {
-    subEl.textContent = `Initial: [${initialState.join(' ')}] • Depth: ${depthLim} • k: ${beamK} • Cost: ${actionCosts.UP}/${actionCosts.DOWN}/${actionCosts.LEFT}/${actionCosts.RIGHT}`;
+    subEl.textContent = `Initial: [${initialState.join(' ')}] • Depth: ${depthLim} • k: ${beamK} • Belief: [${partialPercept.join(' ')}]`;
   }
 
   benchmarkBody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Đang chạy so sánh...</td></tr>`;
@@ -513,7 +959,8 @@ async function openBenchmark() {
         version: reqVersion,
         depth_limit: depthLim,
         beam_width: beamK,
-        action_costs: actionCosts
+        action_costs: actionCosts,
+        partial_percept: partialPercept
       })
     });
     const data = await res.json();
@@ -567,10 +1014,37 @@ btnRun.addEventListener('click', runAgent);
 btnReload.addEventListener('click', () => {
   stopPlayback();
   currentStep = 0;
-  renderBoard(initialState);
+  if (isBeliefMode()) {
+    renderBeliefStage(solutionBeliefStates[0] || previewBeliefBoards, 0);
+    setToast('Đã Reload về Belief State ban đầu.');
+  } else {
+    renderBoard(initialState);
+    setToast('Đã Reload về Initial State.');
+  }
   updatePlaybackUI();
   highlightTrace();
-  setToast('Đã Reload về Initial State.');
+});
+
+document.getElementById('btnApplyBelief').addEventListener('click', () => {
+  stopPlayback();
+  solutionStates = [];
+  solutionMoves = [];
+  solutionBeliefStates = [];
+  currentStep = 0;
+  updatePlaybackUI();
+  renderTrace();
+  fetchBeliefPreview();
+});
+
+beliefInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('btnApplyBelief').click();
+});
+
+document.querySelectorAll('.belief-preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    beliefInput.value = btn.dataset.percept;
+    document.getElementById('btnApplyBelief').click();
+  });
 });
 
 document.querySelectorAll('.seg-btn[data-mode]').forEach(btn => {
@@ -605,11 +1079,11 @@ document.getElementById('btnResetGoalStd').addEventListener('click', () => {
   resetSolution('Đã đưa Goal về chuẩn (1 → 8).');
 });
 
-btnPrev.addEventListener('click', () => { stopPlayback(); goToStep(currentStep - 1); });
-btnNext.addEventListener('click', () => { stopPlayback(); goToStep(currentStep + 1); });
-btnPlayPause.addEventListener('click', () => { playTimer ? stopPlayback() : startPlayback(); });
-stepSlider.addEventListener('input', e => { stopPlayback(); goToStep(Number(e.target.value)); });
-speedSelect.addEventListener('change', () => { if (playTimer) startPlayback(); });
+btnPrev.addEventListener('click', () => { stopPlayback(); goToStep(currentStep - 1, { animate: false }); });
+btnNext.addEventListener('click', () => { stopPlayback(); goToStep(currentStep + 1, { animate: true }); });
+btnPlayPause.addEventListener('click', () => { isPlaying ? stopPlayback() : startPlayback(); });
+stepSlider.addEventListener('input', e => { stopPlayback(); goToStep(Number(e.target.value), { animate: false }); });
+speedSelect.addEventListener('change', () => { if (isPlaying) startPlayback(); });
 
 document.getElementById('btnOpenCompare').addEventListener('click', openBenchmark);
 document.getElementById('btnCloseCompare').addEventListener('click', () => compareModal.classList.add('hidden'));
@@ -675,6 +1149,7 @@ function init3DTilt() {
 
   stage.addEventListener('mousemove', (e) => {
     const rect = pedestal.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
     const dx = Math.max(-1, Math.min(1, (e.clientX - (rect.left + rect.width / 2)) / (rect.width * 0.9)));
     const dy = Math.max(-1, Math.min(1, (e.clientY - (rect.top + rect.height / 2)) / (rect.height * 0.9)));
     pedestal.style.transform = `rotateX(${(9 - dy * 7).toFixed(2)}deg) rotateY(${(dx * 7).toFixed(2)}deg)`;

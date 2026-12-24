@@ -7,6 +7,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .algorithms.registry import ALGORITHMS
+from .belief import (
+    DEFAULT_PARTIAL_PERCEPT,
+    create_initial_belief,
+    parse_partial_percept,
+    serialize_belief_path,
+)
 from .puzzle import (
     DEFAULT_ACTION_COSTS,
     DEFAULT_GOAL,
@@ -22,8 +28,8 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 
 app = FastAPI(
     title="8-Puzzle Autoplay API",
-    version="1.1.0",
-    description="Backend FastAPI cho hệ thống Agent giải 8-Puzzle (hỗ trợ 2 phiên bản: Nâng cấp & Nguyên mẫu + UCS có chi phí tùy chỉnh).",
+    version="1.3.0",
+    description="Backend FastAPI cho hệ thống Agent giải 8-Puzzle (Uninformed, Informed, Local & Complex Environment).",
 )
 
 app.add_middleware(
@@ -41,6 +47,7 @@ class SolveRequest(BaseModel):
     depth_limit: int = Field(default=10, ge=0, le=60)
     beam_width: int = Field(default=5, ge=1, le=50)
     action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
+    partial_percept: list[int | str] | None = Field(default=None, examples=[DEFAULT_PARTIAL_PERCEPT])
 
 
 class BenchmarkRequest(BaseModel):
@@ -50,11 +57,17 @@ class BenchmarkRequest(BaseModel):
     depth_limit: int = Field(default=10, ge=0, le=60)
     beam_width: int = Field(default=5, ge=1, le=50)
     action_costs: dict[str, float] | None = Field(default=None, examples=[DEFAULT_ACTION_COSTS])
+    partial_percept: list[int | str] | None = Field(default=None, examples=[DEFAULT_PARTIAL_PERCEPT])
 
 
 class RandomRequest(BaseModel):
     mode: Literal["initial_only", "both"] = "initial_only"
     goal_state: list[int] | None = None
+
+
+class BeliefPreviewRequest(BaseModel):
+    partial_percept: list[int | str] = Field(..., min_length=9, max_length=9)
+    goal_state: list[int] = Field(..., min_length=9, max_length=9)
 
 
 @app.get("/api/health")
@@ -72,13 +85,35 @@ def get_algorithms():
             "name": spec["name"],
             "group": spec["group"],
             "version": spec["version"],
-            "needs_depth_limit": spec["needs_depth_limit"],
-            "needs_action_costs": spec["needs_action_costs"],
-            "needs_beam_width": spec["needs_beam_width"],
+            "needs_depth_limit": spec.get("needs_depth_limit", False),
+            "needs_action_costs": spec.get("needs_action_costs", False),
+            "needs_beam_width": spec.get("needs_beam_width", False),
+            "needs_belief_percept": spec.get("needs_belief_percept", False),
         }
         for spec in ALGORITHMS.values()
     ]
-    return {"algorithms": items, "default_action_costs": DEFAULT_ACTION_COSTS}
+    return {
+        "algorithms": items,
+        "default_action_costs": DEFAULT_ACTION_COSTS,
+        "default_partial_percept": DEFAULT_PARTIAL_PERCEPT,
+    }
+
+
+@app.post("/api/belief-preview")
+def preview_belief(req: BeliefPreviewRequest):
+    """Sinh trước tập Belief State ban đầu từ quan sát có dấu '?' để sân khấu đa bàn cờ hiển thị ngay."""
+    try:
+        goal = validate_state(req.goal_state)
+        percept = parse_partial_percept(req.partial_percept)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+    initial_belief = create_initial_belief(percept, goal)
+    boards = serialize_belief_path([initial_belief])[0] if initial_belief else []
+    return {
+        "count": len(boards),
+        "boards": boards,
+    }
 
 
 @app.post("/api/random")
@@ -115,24 +150,37 @@ def solve_puzzle(req: SolveRequest):
         )
 
     spec = ALGORITHMS[req.algorithm]
+    try:
+        percept = parse_partial_percept(req.partial_percept) if spec.get("needs_belief_percept") else None
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
     res = spec["solver"](
         initial,
         goal,
         depth_limit=req.depth_limit,
         beam_width=req.beam_width,
         action_costs=costs,
+        partial_percept=percept,
+    )
+
+    solvable_flag = (
+        bool(res.belief_states and len(res.belief_states[0]) > 0)
+        if spec.get("needs_belief_percept")
+        else is_solvable(initial, goal)
     )
 
     return {
         "algorithm": spec["id"],
         "algorithm_name": spec["name"],
         "version": spec["version"],
-        "solvable": is_solvable(initial, goal),
+        "solvable": solvable_flag,
         "solved": res.solved,
         "steps": res.steps,
         "total_cost": res.cost,
         "path_truncated": res.path_truncated,
         "conditional_plan": res.conditional_plan,
+        "belief_states": res.belief_states,
         "states": res.states,
         "moves": res.moves,
         "expanded_nodes": res.expanded_nodes,
@@ -148,6 +196,7 @@ def benchmark_all(req: BenchmarkRequest):
         initial = validate_state(req.initial_state)
         goal = validate_state(req.goal_state)
         costs = validate_action_costs(req.action_costs)
+        percept = parse_partial_percept(req.partial_percept)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -168,6 +217,7 @@ def benchmark_all(req: BenchmarkRequest):
             depth_limit=req.depth_limit,
             beam_width=req.beam_width,
             action_costs=costs,
+            partial_percept=percept,
         )
         results.append(
             {

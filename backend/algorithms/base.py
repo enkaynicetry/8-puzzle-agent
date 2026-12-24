@@ -47,6 +47,7 @@ class SolveResult:
     total_cost: float | None = None
     path_truncated: bool = False
     conditional_plan: str | None = None
+    belief_states: list[list[list[int]]] | None = None
 
     @property
     def steps(self) -> int:

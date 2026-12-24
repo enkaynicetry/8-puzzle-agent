@@ -74,6 +74,20 @@
           <input type="number" id="beamWidth" value="5" min="1" max="50" />
         </div>
 
+        <div id="beliefField" class="field hidden">
+          <div class="field-label-row">
+            <label for="beliefInput">Quan sát (? = ô che)</label>
+            <div class="preset-inline-btns">
+              <button type="button" class="link-btn belief-preset" data-percept="1 2 3 4 5 6 ? ? ?">Hàng đáy</button>
+              <button type="button" class="link-btn belief-preset" data-percept="? 2 3 ? 5 6 ? 7 8">Cột trái</button>
+            </div>
+          </div>
+          <div class="belief-input-row">
+            <input type="text" id="beliefInput" value="1 2 3 4 5 6 ? ? ?" placeholder="1 2 3 4 5 6 ? ? ?" />
+            <button type="button" id="btnApplyBelief" class="btn btn-soft btn-compact">Xem</button>
+          </div>
+        </div>
+
         <div class="agent-actions">
           <button id="btnRun" class="btn btn-dreamy">▶ Chạy Agent</button>
           <button id="btnReload" class="btn btn-glass">↺ Reload</button>
@@ -133,6 +147,12 @@
           <div class="pedestal-rim"></div>
           <div id="boardGrid" class="board-grid"></div>
         </div>
+      </div>
+
+      <div id="beliefStage" class="belief-stage hidden">
+        <div id="beliefBanner" class="belief-banner">✦ Belief State • 0 khả năng</div>
+        <div id="beliefBoardsGrid" class="belief-boards-grid" data-count="3"></div>
+        <div id="beliefOverflow" class="belief-overflow hidden"></div>
       </div>
 
       <div class="playback-capsule glass-card">

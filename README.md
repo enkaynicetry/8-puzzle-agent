@@ -15,11 +15,14 @@
 │   ├── main.py                  # FastAPI server, Pydantic schemas, REST API & StaticFiles
 │   ├── puzzle.py                # Luật chơi 8-Puzzle, kiểm tra tính giải được, sinh đề Random
 │   ├── heuristics.py            # Khoảng cách Manhattan (thường & Weighted Manhattan bảng tra O(1))
+│   ├── belief.py                # Lõi Belief State (Partially Observable / Sensorless 8-Puzzle)
 │   └── algorithms/              # Kiến trúc Modular: 1 thuật toán = 1 file
 │       ├── base.py              # Node (__slots__), SolveResult, truy vết 1 lần
 │       ├── optimized/           # Phiên bản Nâng cấp (deque, visited set, heapq, best_depth)
 │       │   ├── and_or.py
 │       │   ├── astar.py
+│       │   ├── belief_bfs.py
+│       │   ├── belief_dfs.py
 │       │   ├── bfs.py
 │       │   ├── dfs.py
 │       │   ├── dls.py
@@ -33,6 +36,8 @@
 │       ├── classic/             # Phiên bản Nguyên mẫu theo đúng bài thực hành trên lớp
 │       │   ├── and_or_classic.py
 │       │   ├── astar_classic.py
+│       │   ├── belief_bfs_classic.py
+│       │   ├── belief_dfs_classic.py
 │       │   ├── bfs_classic.py
 │       │   ├── dfs_classic.py
 │       │   ├── dls_classic.py
